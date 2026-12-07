@@ -24,7 +24,7 @@ namespace DungeonMaster.Game.Tests.Session
             Assert.That(session.Hand.Traps.Count, Is.EqualTo(4));
             Assert.That(session.Boss.Level, Is.EqualTo(GameSession.BossStartLevel));
             Assert.That(session.Boss.MaxHp, Is.EqualTo(49));
-            Assert.That(session.Party.Members.Count, Is.InRange(1, 4));
+            Assert.That(session.Party.Members.Count, Is.EqualTo(1));
             Assert.That(session.Party.Members.All(h => h.Level == 1), Is.True);
             Assert.That(session.InitialEvents.Single(), Is.TypeOf<RoundStarted>());
         }
@@ -186,6 +186,30 @@ namespace DungeonMaster.Game.Tests.Session
             }
 
             Assert.Fail("Boss never leveled up in 20 seeds.");
+        }
+
+        [Test]
+        public void PartySize_GrowsWithRound_UpToFour()
+        {
+            var maxRound = 0;
+            for (var seed = 0; seed < 200; seed++)
+            {
+                var session = new GameSession(new SeededRandom(seed));
+                while (session.Phase == GamePhase.Building && session.Round <= 6)
+                {
+                    Assert.That(session.Party.Members.Count, Is.EqualTo(Math.Min(session.Round, 4)), $"seed {seed}, round {session.Round}");
+                    BuildDungeonWithTraps(session);
+                    var started = session.Ready().OfType<RoundStarted>().SingleOrDefault();
+                    if (started != null)
+                    {
+                        Assert.That(started.Party.Members.Count, Is.EqualTo(Math.Min(started.Round, 4)), $"seed {seed}");
+                    }
+
+                    maxRound = Math.Max(maxRound, session.Round);
+                }
+            }
+
+            Assert.That(maxRound, Is.GreaterThanOrEqualTo(5), "no seed reached round 5 (party of 4 twice)");
         }
 
         [Test]

@@ -12,7 +12,13 @@ namespace DungeonMaster.Game.Rules
     {
         private int[] partySizeWeights = { 25, 25, 25, 25 };
 
-        /// <summary>Веса размеров отряда 1..4 героя.</summary>
+        /// <summary>
+        /// Размер отряда растёт с раундом: 1-й раунд — 1 герой, 2-й — 2, 3-й — 3, с 4-го — 4.
+        /// Если выключено, размер выбирается случайно по <see cref="PartySizeWeights"/>.
+        /// </summary>
+        public bool PartySizeGrowsWithRound { get; set; } = true;
+
+        /// <summary>Веса размеров отряда 1..4 героя (используются при выключенном <see cref="PartySizeGrowsWithRound"/>).</summary>
         public IReadOnlyList<int> PartySizeWeights
         {
             get => partySizeWeights;
@@ -54,7 +60,7 @@ namespace DungeonMaster.Game.Rules
 
         /// <summary>
         /// Буквальное прочтение диздока без доработок баланса (то же, что значения по умолчанию):
-        /// равновероятный размер отряда, урон ловушек как в таблице, ловушки многоразовые, успешный спасбросок — без урона.
+        /// размер отряда растёт с раундом (1, 2, 3, затем 4), урон ловушек как в таблице, ловушки многоразовые, успешный спасбросок — без урона.
         /// </summary>
         public static BalanceSettings DesignDocLiteral()
         {
@@ -69,6 +75,7 @@ namespace DungeonMaster.Game.Rules
         {
             return new BalanceSettings
             {
+                PartySizeGrowsWithRound = false,
                 PartySizeWeights = new[] { 5, 20, 35, 40 },
                 TrapDiceMultiplier = 4,
                 TrapDiceLevelStep = 2,
@@ -86,7 +93,8 @@ namespace DungeonMaster.Game.Rules
 
         public override string ToString()
         {
-            return $"party[{string.Join(",", partySizeWeights)}] trap×{TrapDiceMultiplier}/step{TrapDiceLevelStep}{(SingleUseTraps ? " once" : "")} " +
+            var party = PartySizeGrowsWithRound ? "byRound" : string.Join(",", partySizeWeights);
+            return $"party[{party}] trap×{TrapDiceMultiplier}/step{TrapDiceLevelStep}{(SingleUseTraps ? " once" : "")} " +
                    $"dc{(TrapDcScalesWithLevel ? "+lvl" : "")} half={HalfDamageOnSave} bossAtk={BossAttacksPerRound}";
         }
     }

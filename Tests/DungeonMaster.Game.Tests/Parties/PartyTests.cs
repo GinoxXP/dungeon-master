@@ -3,6 +3,7 @@ using System.Linq;
 using DungeonMaster.Core.Random;
 using DungeonMaster.Game.Characters;
 using DungeonMaster.Game.Parties;
+using DungeonMaster.Game.Rules;
 using NUnit.Framework;
 using PartyModel = DungeonMaster.Game.Parties.Party;
 
@@ -73,6 +74,33 @@ namespace DungeonMaster.Game.Tests.Parties
             Assert.That(sizes.All(p => p.Members.Count >= PartyFactory.MinSize && p.Members.Count <= PartyFactory.MaxSize));
             Assert.That(sizes.Select(p => p.Members.Count).Distinct().Count(), Is.EqualTo(4));
             Assert.That(sizes.All(p => p.Members.All(m => m.Level == 4)));
+        }
+
+        [TestCase(1, 1)]
+        [TestCase(2, 2)]
+        [TestCase(3, 3)]
+        [TestCase(4, 4)]
+        [TestCase(5, 4)]
+        [TestCase(12, 4)]
+        public void PartyForRound_SizeGrowsWithRound(int round, int expectedSize)
+        {
+            var random = new SeededRandom(3);
+            var factory = new PartyFactory(new CharacterFactory(random), random);
+            var party = factory.CreatePartyForRound(round, 2);
+
+            Assert.That(party.Members.Count, Is.EqualTo(expectedSize));
+            Assert.That(party.Members.All(m => m.Level == 2));
+        }
+
+        [Test]
+        public void PartyForRound_UsesWeightsWhenGrowthDisabled()
+        {
+            var random = new SeededRandom(7);
+            var settings = new BalanceSettings { PartySizeGrowsWithRound = false, PartySizeWeights = new[] { 0, 0, 0, 1 } };
+            var factory = new PartyFactory(new CharacterFactory(random), random, settings);
+
+            Assert.That(factory.CreatePartyForRound(1, 1).Members.Count, Is.EqualTo(4));
+            Assert.Throws<ArgumentOutOfRangeException>(() => factory.CreatePartyForRound(0, 1));
         }
 
         [Test]
