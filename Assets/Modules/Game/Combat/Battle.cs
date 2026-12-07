@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using DungeonMaster.Core.Random;
+using DungeonMaster.Game.Parties;
 using DungeonMaster.Game.Characters;
 
 namespace DungeonMaster.Game.Combat
@@ -18,7 +19,7 @@ namespace DungeonMaster.Game.Combat
             resolver = new AttackResolver(random);
         }
 
-        public BattleResult Fight(Party.Party party, Boss boss, int maxRounds = DefaultMaxRounds)
+        public BattleResult Fight(Party party, Boss boss, int maxRounds = DefaultMaxRounds)
         {
             if (party == null)
             {

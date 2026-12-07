@@ -2,11 +2,11 @@ using System;
 using System.Linq;
 using DungeonMaster.Core.Random;
 using DungeonMaster.Game.Characters;
-using DungeonMaster.Game.Party;
+using DungeonMaster.Game.Parties;
 using NUnit.Framework;
-using PartyModel = DungeonMaster.Game.Party.Party;
+using PartyModel = DungeonMaster.Game.Parties.Party;
 
-namespace DungeonMaster.Game.Tests.Party
+namespace DungeonMaster.Game.Tests.Parties
 {
     [TestFixture]
     public class PartyTests

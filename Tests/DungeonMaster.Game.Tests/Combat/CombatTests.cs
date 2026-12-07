@@ -3,9 +3,9 @@ using DungeonMaster.Core.Random;
 using DungeonMaster.Core.Stats;
 using DungeonMaster.Game.Characters;
 using DungeonMaster.Game.Combat;
-using DungeonMaster.Game.Party;
+using DungeonMaster.Game.Parties;
 using NUnit.Framework;
-using PartyModel = DungeonMaster.Game.Party.Party;
+using PartyModel = DungeonMaster.Game.Parties.Party;
 
 namespace DungeonMaster.Game.Tests.Combat
 {

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using DungeonMaster.Game.Characters;
 
-namespace DungeonMaster.Game.Party
+namespace DungeonMaster.Game.Parties
 {
     public sealed class Party
     {
