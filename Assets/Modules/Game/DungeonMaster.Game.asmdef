@@ -1,0 +1,16 @@
+{
+    "name": "DungeonMaster.Game",
+    "rootNamespace": "DungeonMaster.Game",
+    "references": [
+        "DungeonMaster.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": true
+}

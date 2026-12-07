@@ -118,3 +118,4 @@ InitTestScene*.unity*
 !/Tests/*.slnx
 /Tests/**/bin/
 /Tests/**/obj/
+.claude/worktrees/

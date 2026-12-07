@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Компилирует исходники Unity-сборки Assets/Modules/Game для тестов логики -->
+  <PropertyGroup>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>DungeonMaster.Game</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Modules/Game/**/*.cs" />
+    <ProjectReference Include="../DungeonMaster.Core/DungeonMaster.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -44,13 +44,13 @@ Tests/                                    — NUnit-тесты логики (dot
 | `Game.Cards` | `PassageCard`, `TrapCard`, `Hand` (лимиты 5/5), `CardDealer` (раздача: старт 5+2, раунд 3+2) |
 | `Game.Traps` | `TrapType`, `TrapDefinition` (урон, характеристика спасброска, DC), `TrapCatalog` |
 | `Game.Characters` | `CharacterClass`, `ClassDefinition`, `Character`, `Hero`, `Boss`, `CharacterFactory`, `Leveling` (ХП, мастерство, рост характеристик) |
-| `Game.Party` | `Party` (1–4 героя, скорость = минимум), `PartyFactory` |
+| `Game.Parties` | `Party` (1–4 героя, скорость = минимум), `PartyFactory` |
 | `Game.Exploration` | `PartyNavigator` (движение к логову, 25% ошибки на перекрёстке, разворот в тупике, срабатывание ловушек) |
 | `Game.Combat` | `Battle` (бой отряда с боссом по раундам) |
-| `Game.Session` | `GameSession` — машина состояний партии: Building → Exploring → Battle → RoundEnd / GameOver |
-| `Game.Events` | `IGameEvent` и события: `PartySpawned`, `PartyMoved`, `TrapTriggered`, `AttackResolved`, `CharacterDied`, `RoundEnded`, `GameOver` |
+| `Game.Session` | `GameSession` — фасад партии. Фазы: Building / GameOver; разведка, бой и конец раунда симулируются внутри `Ready()` и попадают в журнал |
+| `Game.Events` | `IGameEvent` и события: `RoundStarted`, `PartySpawned`, `PartyMoved`, `TrapTriggered`, `CharacterDied`, `BattleStarted`, `AttackResolved`, `BattleEnded`, `RoundEnded`, `BossLeveledUp`, `GameOver` |
 
-Публичный фасад для Unity — `GameSession`: команды (`TryPlacePassage`, `TryPlaceTrap`, `RotateCard`, `Ready`)
+Публичный фасад для Unity — `GameSession`: команды (`PlacePassage`, `PlaceTrap`, `RotatePassage`, `CanPlace*`, `Ready`)
 и чтение состояния (карта, рука, босс, отряд, номер раунда, фаза). `Ready()` возвращает журнал событий раунда.
 
 ## Game.Unity — `DungeonMaster.Game.Unity`
@@ -84,9 +84,10 @@ Tests/                                    — NUnit-тесты логики (dot
    Ловкость (Плут), Интеллект (Волшебник). Натуральная 20 — попадание, натуральная 1 — промах. Урон — кости класса из диздока.
 7. **Рост характеристик**: на уровнях 4, 8, 12, 16, 19 основная характеристика класса +2 (максимум 20).
    ХП пересчитывается по формуле диздока, текущее ХП босса после победы восстанавливается до максимума.
-8. **Новый раунд**: новый отряд 1–4 героев уровня = номер раунда; босс получает +1 уровень после каждого завершённого раунда.
+8. **Новый раунд**: отряд 1–4 героев уровня = номер раунда генерируется в начале раунда (виден игроку во время построения); босс получает +1 уровень после каждого завершённого раунда.
    Победа героев в бою = конец игры (поражение игрока).
 9. **Генерация проходов**: случайная карточка соединяет 2–6 краёв; вероятность по числу краёв 2:35%, 3:35%, 4:15%, 5:10%, 6:5%.
    Ловушка — случайный тип из каталога.
 10. **Воин-«ловкач»**: с вероятностью 50% у героя-воина Ловкость 16–17 вместо Силы, и атака идёт от Ловкости.
 11. **Неуказанные характеристики** героев и босса — случайно 8–12.
+12. **Герои заблудились**: если за 500 шагов отряд не дошёл до логова, раунд засчитывается игроку.
