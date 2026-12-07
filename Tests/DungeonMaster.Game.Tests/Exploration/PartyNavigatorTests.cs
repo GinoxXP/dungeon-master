@@ -64,6 +64,32 @@ namespace DungeonMaster.Game.Tests.Exploration
         }
 
         [Test]
+        public void DefaultWrongTurnChance_IsHalf()
+        {
+            Assert.That(PartyNavigator.DefaultWrongTurnChance, Is.EqualTo(0.5));
+        }
+
+        [Test]
+        public void DefaultChance_WrongTurnRoughlyHalfTheTimeAtJunction()
+        {
+            var random = new SeededRandom(42);
+            var navigator = new PartyNavigator(random);
+            var map = BuildJunction();
+            const int runs = 2000;
+            var wrong = 0;
+            for (var i = 0; i < runs; i++)
+            {
+                var route = navigator.PlanRoute(map, P4);
+                if (route.Cells[3] == Branch)
+                {
+                    wrong++;
+                }
+            }
+
+            Assert.That((double)wrong / runs, Is.InRange(0.45, 0.55));
+        }
+
+        [Test]
         public void ZeroWrongTurnChance_AlwaysTakesShortestPathAtJunction()
         {
             var map = BuildJunction();
