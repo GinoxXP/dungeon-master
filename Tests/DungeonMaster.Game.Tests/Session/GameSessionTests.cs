@@ -23,7 +23,7 @@ namespace DungeonMaster.Game.Tests.Session
             Assert.That(session.Hand.Passages.Count, Is.EqualTo(7));
             Assert.That(session.Hand.Traps.Count, Is.EqualTo(4));
             Assert.That(session.Boss.Level, Is.EqualTo(GameSession.BossStartLevel));
-            Assert.That(session.Boss.MaxHp, Is.EqualTo(40));
+            Assert.That(session.Boss.MaxHp, Is.EqualTo(49));
             Assert.That(session.Party.Members.Count, Is.InRange(1, 4));
             Assert.That(session.Party.Members.All(h => h.Level == 1), Is.True);
             Assert.That(session.InitialEvents.Single(), Is.TypeOf<RoundStarted>());
