@@ -40,8 +40,8 @@ namespace DungeonMaster.Game.Unity.Tests
         {
             var passages = root.Q("passage-cards");
             var traps = root.Q("trap-cards");
-            Assert.That(passages.childCount, Is.EqualTo(5));
-            Assert.That(traps.childCount, Is.EqualTo(2));
+            Assert.That(passages.childCount, Is.EqualTo(7));
+            Assert.That(traps.childCount, Is.EqualTo(3));
             var bottom = root.Q("bottom-bar");
             Assert.That(bottom.IndexOf(root.Q("hp-bar-container")), Is.LessThan(bottom.IndexOf(passages)));
             Assert.That(bottom.IndexOf(passages), Is.LessThan(bottom.IndexOf(traps)));
@@ -210,7 +210,7 @@ namespace DungeonMaster.Game.Unity.Tests
             screen.Map.SimulateClick(position);
 
             Assert.That(session.Map.IsOccupied(position), Is.True);
-            Assert.That(root.Q("passage-cards").childCount, Is.EqualTo(4));
+            Assert.That(root.Q("passage-cards").childCount, Is.EqualTo(6));
             Assert.That(screen.SelectedCardId, Is.Null);
         }
 
@@ -259,7 +259,7 @@ namespace DungeonMaster.Game.Unity.Tests
             Assert.That(screen.Map.Highlights, Is.EquivalentTo(new[] { position }));
 
             Assert.That(screen.ClickHex(position).Success, Is.True);
-            Assert.That(root.Q("trap-cards").childCount, Is.EqualTo(1));
+            Assert.That(root.Q("trap-cards").childCount, Is.EqualTo(2));
         }
 
         [Test]
