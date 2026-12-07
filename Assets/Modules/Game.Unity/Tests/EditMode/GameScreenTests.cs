@@ -80,6 +80,28 @@ namespace DungeonMaster.Game.Unity.Tests
         }
 
         [Test]
+        public void BossDetails_ShowPlayerStats()
+        {
+            var details = root.Q("hero-details");
+            var boss = session.Boss;
+
+            screen.ShowBossDetails();
+
+            Assert.That(details.ClassListContains(GameScreen.HiddenClass), Is.False);
+            Assert.That(screen.DetailsCharacter, Is.SameAs(boss));
+            Assert.That(screen.DetailsHero, Is.Null);
+            Assert.That(root.Q<Label>("hero-details-title").text, Does.Contain(boss.Name).And.Contain("ур. 3"));
+            var stats = root.Q("hero-details-stats").Query<Label>().ToList().Select(l => l.text).ToList();
+            Assert.That(stats.Count, Is.EqualTo(4 + 6));
+            Assert.That(stats[0], Is.EqualTo($"ХП: {boss.CurrentHp}/{boss.MaxHp}"));
+            Assert.That(stats, Has.Some.Contains($"Атака: +{boss.AttackModifier} "));
+
+            screen.HideHeroDetails();
+            Assert.That(details.ClassListContains(GameScreen.HiddenClass), Is.True);
+            Assert.That(screen.DetailsCharacter, Is.Null);
+        }
+
+        [Test]
         public void SelectingPassage_HighlightsValidPositions()
         {
             var card = session.Hand.Passages[0];
