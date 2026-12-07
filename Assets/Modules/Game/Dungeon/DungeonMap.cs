@@ -112,6 +112,18 @@ namespace DungeonMaster.Game.Dungeon
             return error;
         }
 
+        /// <summary>Убирает ловушку с клетки (например, разряженную). Возвращает false, если ловушки не было.</summary>
+        public bool RemoveTrap(HexCoord coord)
+        {
+            if (!cells.TryGetValue(coord, out var cell) || !cell.HasTrap)
+            {
+                return false;
+            }
+
+            cell.Trap = null;
+            return true;
+        }
+
         /// <summary>Пустые клетки, соседние с открытым краем любой существующей клетки.</summary>
         public IReadOnlyList<HexCoord> GetFrontier()
         {

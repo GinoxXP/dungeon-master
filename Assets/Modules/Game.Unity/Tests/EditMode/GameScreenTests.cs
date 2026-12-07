@@ -179,6 +179,7 @@ namespace DungeonMaster.Game.Unity.Tests
 
             Assert.That(screen.IsReplaying, Is.False);
             Assert.That(screen.Map.PartyPosition, Is.Null);
+            Assert.That(screen.Map.ReplayTraps, Is.Null);
             var gameOver = root.Q("game-over");
             if (session.Phase == GamePhase.GameOver)
             {
@@ -193,6 +194,30 @@ namespace DungeonMaster.Game.Unity.Tests
                 Assert.That(root.Q("trap-cards").childCount, Is.EqualTo(session.Hand.Traps.Count));
                 Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.MaxHp));
             }
+        }
+
+        [Test]
+        public void StepByStepReplay_RemovesSpentTrapsWhenTheyFire()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+            var passage = session.Hand.Passages[0];
+            var position = session.Map.GetValidPassagePositions(passage.Exits).First();
+            screen.SelectCard(passage.Id);
+            screen.ClickHex(position);
+            var trap = session.Hand.Traps[0];
+            screen.SelectCard(trap.Id);
+            screen.ClickHex(position);
+
+            screen.PressReady();
+
+            // Логика уже отработала ход, но визуализация ещё не проиграла срабатывание.
+            Assert.That(screen.IsReplaying, Is.True);
+            Assert.That(screen.Map.ReplayTraps, Is.EquivalentTo(new[] { position }));
+
+            screen.SkipReplay();
+            Assert.That(screen.IsReplaying, Is.False);
+            Assert.That(screen.Map.ReplayTraps, Is.Null);
         }
 
         [Test]

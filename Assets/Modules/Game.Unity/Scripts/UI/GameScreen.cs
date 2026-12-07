@@ -187,6 +187,7 @@ namespace DungeonMaster.Game.Unity.UI
             SelectedCardId = null;
             HideHeroDetails();
             SyncDisplayedState();
+            Map.SetReplayTraps(Session.Map.Cells.Where(c => c.HasTrap).Select(c => c.Coord).ToList());
             var log = Session.Ready();
             pendingEvents = new Queue<IGameEvent>(log);
             Refresh();
@@ -281,7 +282,7 @@ namespace DungeonMaster.Game.Unity.UI
                 element.AddToClassList("card--trap");
                 var title = new Label(card.Definition.DisplayName);
                 title.AddToClassList("card__title");
-                var summary = new Label(GameTexts.TrapSummary(card.Definition));
+                var summary = new Label(GameTexts.TrapSummary(card.Definition, Session.Balance, Session.Party.Level));
                 summary.AddToClassList("card__summary");
                 element.Add(title);
                 element.Add(summary);
@@ -415,6 +416,9 @@ namespace DungeonMaster.Game.Unity.UI
                 case TrapTriggered trap:
                     DamageHero(trap.Hero, trap.Result.Damage);
                     break;
+                case TrapSpent spent:
+                    Map.RemoveReplayTrap(spent.At);
+                    break;
                 case AttackResolved attack:
                     if (attack.Result.Target is Hero hero)
                     {
@@ -438,6 +442,7 @@ namespace DungeonMaster.Game.Unity.UI
             pendingEvents = null;
             scheduledStep = null;
             Map.PartyPosition = null;
+            Map.SetReplayTraps(null);
             if (Session.Phase == GamePhase.GameOver)
             {
                 gameOverPanel.RemoveFromClassList(HiddenClass);

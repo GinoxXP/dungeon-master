@@ -10,6 +10,7 @@ using DungeonMaster.Game.Dungeon;
 using DungeonMaster.Game.Events;
 using DungeonMaster.Game.Exploration;
 using DungeonMaster.Game.Parties;
+using DungeonMaster.Game.Rules;
 using DungeonMaster.Game.Traps;
 
 namespace DungeonMaster.Game.Session
@@ -29,19 +30,20 @@ namespace DungeonMaster.Game.Session
         private readonly TrapResolver trapResolver;
         private readonly Battle battle;
 
-        public GameSession(IRandom random, CharacterClass? bossClass = null)
+        public GameSession(IRandom random, CharacterClass? bossClass = null, BalanceSettings balance = null)
         {
             if (random == null)
             {
                 throw new ArgumentNullException(nameof(random));
             }
 
+            Balance = (balance ?? new BalanceSettings()).Clone();
             var characters = new CharacterFactory(random);
             dealer = new CardDealer(random);
-            partyFactory = new PartyFactory(characters, random);
+            partyFactory = new PartyFactory(characters, random, Balance);
             navigator = new PartyNavigator(random);
-            trapResolver = new TrapResolver(random);
-            battle = new Battle(random);
+            trapResolver = new TrapResolver(random, Balance);
+            battle = new Battle(random, Balance);
 
             Map = new DungeonMap();
             Hand = new Hand();
@@ -55,6 +57,9 @@ namespace DungeonMaster.Game.Session
             Party = partyFactory.CreateRandomParty(HeroLevelForRound(Round));
             InitialEvents = new IGameEvent[] { new RoundStarted(Round, dealt, Party) };
         }
+
+        /// <summary>Параметры баланса партии (копия, изменения после создания не влияют).</summary>
+        public BalanceSettings Balance { get; }
 
         /// <summary>Номер текущего раунда (с 1).</summary>
         public int Round { get; private set; }
@@ -189,6 +194,12 @@ namespace DungeonMaster.Game.Session
                 if (Map.TryGetCell(to, out var cell) && cell.HasTrap)
                 {
                     TriggerTrap(to, cell.Trap.Value, log);
+                    if (Balance.SingleUseTraps)
+                    {
+                        log.Add(new TrapSpent(to, cell.Trap.Value));
+                        Map.RemoveTrap(to);
+                    }
+
                     if (Party.IsDefeated)
                     {
                         return RoundOutcome.HeroesDiedInDungeon;
@@ -203,7 +214,7 @@ namespace DungeonMaster.Game.Session
         {
             foreach (var hero in Party.AliveMembers)
             {
-                var save = trapResolver.RollSave(trap, hero.Abilities);
+                var save = trapResolver.RollSave(trap, hero.Abilities, hero.Level);
                 if (save.Damage > 0)
                 {
                     hero.TakeDamage(save.Damage);

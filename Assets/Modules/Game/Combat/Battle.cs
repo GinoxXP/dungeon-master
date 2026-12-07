@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using DungeonMaster.Core.Random;
 using DungeonMaster.Game.Parties;
 using DungeonMaster.Game.Characters;
+using DungeonMaster.Game.Rules;
 
 namespace DungeonMaster.Game.Combat
 {
@@ -12,9 +13,11 @@ namespace DungeonMaster.Game.Combat
 
         private readonly IRandom random;
         private readonly AttackResolver resolver;
+        private readonly int bossAttacksPerRound;
 
-        public Battle(IRandom random)
+        public Battle(IRandom random, BalanceSettings settings = null)
         {
+            bossAttacksPerRound = Math.Max(1, (settings ?? new BalanceSettings()).BossAttacksPerRound);
             this.random = random ?? throw new ArgumentNullException(nameof(random));
             resolver = new AttackResolver(random);
         }
@@ -55,13 +58,16 @@ namespace DungeonMaster.Game.Combat
                     break;
                 }
 
-                var alive = party.AliveMembers;
-                if (alive.Count == 0)
+                for (var i = 0; i < bossAttacksPerRound; i++)
                 {
-                    break;
-                }
+                    var alive = party.AliveMembers;
+                    if (alive.Count == 0)
+                    {
+                        break;
+                    }
 
-                attacks.Add(resolver.Resolve(boss, random.Pick(alive)));
+                    attacks.Add(resolver.Resolve(boss, random.Pick(alive)));
+                }
             }
 
             return new BattleResult(boss.IsAlive, rounds, attacks);

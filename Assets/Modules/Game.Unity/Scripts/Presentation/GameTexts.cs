@@ -2,6 +2,7 @@ using DungeonMaster.Core.Stats;
 using DungeonMaster.Game.Characters;
 using DungeonMaster.Game.Dungeon;
 using DungeonMaster.Game.Events;
+using DungeonMaster.Game.Rules;
 using DungeonMaster.Game.Session;
 using DungeonMaster.Game.Traps;
 
@@ -38,9 +39,12 @@ namespace DungeonMaster.Game.Unity.Presentation
 
         public static string Signed(int value) => value >= 0 ? "+" + value : value.ToString();
 
-        public static string TrapSummary(TrapDefinition trap)
+        /// <summary>Урон и спасбросок ловушки против героев уровня <paramref name="heroLevel"/>.</summary>
+        public static string TrapSummary(TrapDefinition trap, BalanceSettings balance, int heroLevel)
         {
-            return $"{trap.Damage} · {AbilityShort(trap.SaveAbility)} {trap.SaveDc}";
+            var damage = TrapResolver.EffectiveDamage(trap, balance, heroLevel);
+            var dc = TrapResolver.EffectiveDc(trap, balance, heroLevel);
+            return $"{damage} · {AbilityShort(trap.SaveAbility)} {dc}";
         }
 
         public static string Round(int round, int bossLevel) => $"Раунд {round} · Босс ур. {bossLevel}";
@@ -76,9 +80,15 @@ namespace DungeonMaster.Game.Unity.Presentation
                 case PartyMoved _: return null;
                 case TrapTriggered e:
                     var trap = TrapCatalog.Get(e.Trap).DisplayName;
-                    return e.Result.Saved
-                        ? $"{trap}: {e.Hero.Name} увернулся ({e.Result.SaveTotal} против {e.Result.SaveDc})"
-                        : $"{trap}: {e.Hero.Name} получает {e.Result.Damage} урона";
+                    if (!e.Result.Saved)
+                    {
+                        return $"{trap}: {e.Hero.Name} получает {e.Result.Damage} урона";
+                    }
+
+                    return e.Result.Damage > 0
+                        ? $"{trap}: {e.Hero.Name} частично увернулся, {e.Result.Damage} урона"
+                        : $"{trap}: {e.Hero.Name} увернулся ({e.Result.SaveTotal} против {e.Result.SaveDc})";
+                case TrapSpent e: return $"{TrapCatalog.Get(e.Trap).DisplayName} разрядилась";
                 case CharacterDied e: return $"{e.Character.Name} погибает";
                 case BattleStarted _: return "Герои добрались до логова — бой!";
                 case AttackResolved e:
