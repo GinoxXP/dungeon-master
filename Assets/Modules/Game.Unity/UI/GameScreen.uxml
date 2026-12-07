@@ -16,6 +16,7 @@
                     <ui:Button name="rotate-left" text="←" class="rotate-button" />
                     <ui:Button name="rotate-right" text="→" class="rotate-button" />
                 </ui:VisualElement>
+                <ui:Label name="rotate-hint" text="Q / E · колесо · ПКМ" class="rotate-hint" picking-mode="Ignore" />
                 <ui:Button name="ready-button" text="Готов" class="ready-button" />
             </ui:VisualElement>
         </ui:VisualElement>

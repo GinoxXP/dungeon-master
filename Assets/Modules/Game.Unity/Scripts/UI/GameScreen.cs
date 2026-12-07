@@ -11,6 +11,7 @@ using DungeonMaster.Game.Parties;
 using DungeonMaster.Game.Session;
 using DungeonMaster.Game.Unity.Map;
 using DungeonMaster.Game.Unity.Presentation;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace DungeonMaster.Game.Unity.UI
@@ -82,6 +83,9 @@ namespace DungeonMaster.Game.Unity.UI
             hpContainer.Add(HpBar);
 
             Map.HexClicked += OnHexClicked;
+            Map.RotateRequested += RotateSelected;
+            root.focusable = true;
+            root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             readyButton.clicked += PressReady;
             rotateLeftButton.clicked += RotateLeft;
             rotateRightButton.clicked += RotateRight;
@@ -94,6 +98,7 @@ namespace DungeonMaster.Game.Unity.UI
             SyncDisplayedState();
             Status = Describe(session.InitialEvents.LastOrDefault()) ?? string.Empty;
             Refresh();
+            root.Focus();
         }
 
         /// <summary>Игрок нажал «Новая игра» на экране поражения.</summary>
@@ -140,6 +145,35 @@ namespace DungeonMaster.Game.Unity.UI
             if (!result.Success)
             {
                 Status = GameTexts.Command(result);
+            }
+        }
+
+        /// <summary>Повернуть конкретную карточку прохода в руке (ПКМ / колесо по карточке), выбрав её.</summary>
+        public void RotateCard(int cardId, int steps)
+        {
+            if (IsReplaying || !(Session.Hand.Find(cardId) is PassageCard))
+            {
+                return;
+            }
+
+            SelectedCardId = cardId;
+            RotateSelected(steps);
+            Refresh();
+        }
+
+        /// <summary>Горячие клавиши: Q — поворот против часовой стрелки, E — по часовой. true — клавиша обработана.</summary>
+        public bool HandleKey(KeyCode key)
+        {
+            switch (key)
+            {
+                case KeyCode.Q:
+                    RotateSelected(-1);
+                    return true;
+                case KeyCode.E:
+                    RotateSelected(1);
+                    return true;
+                default:
+                    return false;
             }
         }
 
@@ -256,6 +290,8 @@ namespace DungeonMaster.Game.Unity.UI
             scheduledStep?.Pause();
             scheduledStep = null;
             Map.HexClicked -= OnHexClicked;
+            Map.RotateRequested -= RotateSelected;
+            root.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             readyButton.clicked -= PressReady;
             rotateLeftButton.clicked -= RotateLeft;
             rotateRightButton.clicked -= RotateRight;
@@ -272,6 +308,25 @@ namespace DungeonMaster.Game.Unity.UI
                 var element = CreateCardElement(card);
                 var preview = new PassagePreviewElement { Exits = card.Exits };
                 element.Add(preview);
+                var id = card.Id;
+                element.RegisterCallback<PointerDownEvent>(evt =>
+                {
+                    if (evt.button == 1)
+                    {
+                        RotateCard(id, 1);
+                        evt.StopPropagation();
+                    }
+                });
+                element.RegisterCallback<WheelEvent>(evt =>
+                {
+                    var steps = HexMapElement.WheelSteps(evt.delta.y);
+                    if (steps != 0)
+                    {
+                        RotateCard(id, steps);
+                    }
+
+                    evt.StopPropagation();
+                });
                 passageRow.Add(element);
             }
 
@@ -305,7 +360,13 @@ namespace DungeonMaster.Game.Unity.UI
             }
 
             var id = card.Id;
-            element.RegisterCallback<ClickEvent>(_ => SelectCard(id));
+            element.RegisterCallback<ClickEvent>(evt =>
+            {
+                if (evt.button == 0)
+                {
+                    SelectCard(id);
+                }
+            });
             return element;
         }
 
@@ -489,6 +550,14 @@ namespace DungeonMaster.Game.Unity.UI
             }
 
             ClickHex(coord);
+        }
+
+        private void OnKeyDown(KeyDownEvent evt)
+        {
+            if (HandleKey(evt.keyCode))
+            {
+                evt.StopPropagation();
+            }
         }
 
         private void RotateLeft() => RotateSelected(-1);

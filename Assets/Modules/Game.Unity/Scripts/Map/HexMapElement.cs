@@ -42,10 +42,14 @@ namespace DungeonMaster.Game.Unity.Map
             RegisterCallback<PointerDownEvent>(OnPointerDown);
             RegisterCallback<PointerMoveEvent>(OnPointerMove);
             RegisterCallback<PointerLeaveEvent>(_ => SetHover(null));
+            RegisterCallback<WheelEvent>(OnWheel);
         }
 
         /// <summary>Клик по гексу: координата и кнопка мыши (0 — левая, 1 — правая).</summary>
         public event Action<HexCoord, int> HexClicked;
+
+        /// <summary>Колесо мыши над картой: поворот на <c>steps</c> шагов (+1 — по часовой стрелке).</summary>
+        public event Action<int> RotateRequested;
 
         public float HexSize { get; set; } = DefaultHexSize;
 
@@ -122,6 +126,28 @@ namespace DungeonMaster.Game.Unity.Map
         public void SimulateClick(HexCoord coord, int button = 0)
         {
             HexClicked?.Invoke(coord, button);
+        }
+
+        /// <summary>Программная прокрутка колеса (для тестов): delta.y &gt; 0 — вниз.</summary>
+        public void SimulateWheel(float deltaY)
+        {
+            var steps = WheelSteps(deltaY);
+            if (steps != 0)
+            {
+                RotateRequested?.Invoke(steps);
+            }
+        }
+
+        /// <summary>Прокрутка вниз — по часовой стрелке (+1), вверх — против (−1).</summary>
+        public static int WheelSteps(float deltaY)
+        {
+            return deltaY > 0f ? 1 : deltaY < 0f ? -1 : 0;
+        }
+
+        private void OnWheel(WheelEvent evt)
+        {
+            SimulateWheel(evt.delta.y);
+            evt.StopPropagation();
         }
 
         private void OnPointerDown(PointerDownEvent evt)
