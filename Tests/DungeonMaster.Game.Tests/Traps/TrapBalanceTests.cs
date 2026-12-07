@@ -67,6 +67,7 @@ namespace DungeonMaster.Game.Tests.Traps
             Assert.That(settings.HalfDamageOnSave, Is.False);
             Assert.That(settings.TrapDcScalesWithLevel, Is.False);
             Assert.That(settings.BossAttacksPerRound, Is.EqualTo(1));
+            Assert.That(settings.PartySizeGrowsWithRound, Is.True);
             Assert.That(settings.PartySizeWeights, Is.EqualTo(new[] { 25, 25, 25, 25 }));
         }
 
@@ -89,6 +90,7 @@ namespace DungeonMaster.Game.Tests.Traps
             Assert.That(settings.TrapDiceLevelStep, Is.EqualTo(2));
             Assert.That(settings.SingleUseTraps, Is.True);
             Assert.That(settings.HalfDamageOnSave, Is.True);
+            Assert.That(settings.PartySizeGrowsWithRound, Is.False);
             Assert.That(settings.PartySizeWeights, Is.EqualTo(new[] { 5, 20, 35, 40 }));
         }
     }

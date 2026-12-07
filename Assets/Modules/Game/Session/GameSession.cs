@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using DungeonMaster.Core.Hex;
 using DungeonMaster.Core.Random;
@@ -54,7 +54,7 @@ namespace DungeonMaster.Game.Session
             Round = 1;
             Phase = GamePhase.Building;
             var dealt = dealer.DealInitial(Hand);
-            Party = partyFactory.CreateRandomParty(HeroLevelForRound(Round));
+            Party = partyFactory.CreatePartyForRound(Round, HeroLevelForRound(Round));
             InitialEvents = new IGameEvent[] { new RoundStarted(Round, dealt, Party) };
         }
 
@@ -261,7 +261,7 @@ namespace DungeonMaster.Game.Session
             }
 
             var dealt = dealer.DealRound(Hand);
-            Party = partyFactory.CreateRandomParty(HeroLevelForRound(Round));
+            Party = partyFactory.CreatePartyForRound(Round, HeroLevelForRound(Round));
             log.Add(new RoundStarted(Round, dealt, Party));
         }
 

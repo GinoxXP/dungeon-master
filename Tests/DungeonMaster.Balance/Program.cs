@@ -44,6 +44,7 @@ namespace DungeonMaster.Balance
             {
                 var settings = new BalanceSettings
                 {
+                    PartySizeGrowsWithRound = false,
                     PartySizeWeights = party,
                     TrapDiceMultiplier = multiplier,
                     TrapDiceLevelStep = step,
