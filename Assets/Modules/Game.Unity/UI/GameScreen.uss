@@ -171,6 +171,13 @@
     font-size: 18px;
 }
 
+.rotate-hint {
+    font-size: 10px;
+    color: rgb(170, 160, 150);
+    -unity-text-align: middle-center;
+    margin-bottom: 2px;
+}
+
 .ready-button {
     height: 48px;
     min-width: 120px;

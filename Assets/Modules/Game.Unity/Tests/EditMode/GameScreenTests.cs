@@ -111,6 +111,74 @@ namespace DungeonMaster.Game.Unity.Tests
         }
 
         [Test]
+        public void HotkeysQE_RotateSelectedPassage()
+        {
+            var card = session.Hand.Passages[0];
+            var original = card.Exits;
+            screen.SelectCard(card.Id);
+
+            Assert.That(screen.HandleKey(UnityEngine.KeyCode.E), Is.True);
+            Assert.That(card.Exits, Is.EqualTo(original.Rotate(1)));
+            Assert.That(screen.HandleKey(UnityEngine.KeyCode.Q), Is.True);
+            Assert.That(card.Exits, Is.EqualTo(original));
+            Assert.That(screen.HandleKey(UnityEngine.KeyCode.W), Is.False);
+        }
+
+        [Test]
+        public void WheelOverMap_RotatesSelectedPassage()
+        {
+            var card = session.Hand.Passages[0];
+            var original = card.Exits;
+            screen.SelectCard(card.Id);
+
+            screen.Map.SimulateWheel(3f);
+            Assert.That(card.Exits, Is.EqualTo(original.Rotate(1)));
+            Assert.That(screen.Map.GhostExits, Is.EqualTo(card.Exits));
+
+            screen.Map.SimulateWheel(-3f);
+            Assert.That(card.Exits, Is.EqualTo(original));
+        }
+
+        [Test]
+        public void RotateCard_SelectsAndRotatesCardInHand()
+        {
+            var card = session.Hand.Passages[1];
+            var expected = card.Exits.Rotate(-1);
+
+            screen.RotateCard(card.Id, -1);
+
+            Assert.That(screen.SelectedCardId, Is.EqualTo(card.Id));
+            Assert.That(card.Exits, Is.EqualTo(expected));
+            Assert.That(root.Q("card-" + card.Id).ClassListContains(GameScreen.SelectedCardClass), Is.True);
+        }
+
+        [Test]
+        public void RotateCard_IgnoresTrapCards()
+        {
+            var trap = session.Hand.Traps[0];
+            screen.RotateCard(trap.Id, 1);
+            Assert.That(screen.SelectedCardId, Is.Null);
+        }
+
+        [Test]
+        public void Hotkeys_IgnoredDuringReplay()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+            var card = session.Hand.Passages[0];
+            screen.SelectCard(card.Id);
+            screen.PressReady();
+            Assert.That(screen.IsReplaying, Is.True);
+            var before = session.Hand.Passages.Select(p => p.Exits).ToList();
+
+            screen.HandleKey(UnityEngine.KeyCode.E);
+            screen.RotateCard(card.Id, 1);
+
+            Assert.That(session.Hand.Passages.Select(p => p.Exits), Is.EqualTo(before));
+            screen.SkipReplay();
+        }
+
+        [Test]
         public void ClickOnMap_PlacesSelectedPassage()
         {
             var card = session.Hand.Passages[0];
