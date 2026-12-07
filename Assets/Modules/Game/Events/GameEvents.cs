@@ -71,6 +71,20 @@ namespace DungeonMaster.Game.Events
         public TrapType Trap => Result.Trap;
     }
 
+    /// <summary>Ловушка разрядилась и убрана с карты.</summary>
+    public sealed class TrapSpent : IGameEvent
+    {
+        public TrapSpent(HexCoord at, TrapType trap)
+        {
+            At = at;
+            Trap = trap;
+        }
+
+        public HexCoord At { get; }
+
+        public TrapType Trap { get; }
+    }
+
     public sealed class CharacterDied : IGameEvent
     {
         public CharacterDied(Character character)

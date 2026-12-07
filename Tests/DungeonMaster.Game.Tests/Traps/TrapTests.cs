@@ -1,6 +1,7 @@
 using System.Linq;
 using DungeonMaster.Core.Random;
 using DungeonMaster.Core.Stats;
+using DungeonMaster.Game.Rules;
 using DungeonMaster.Game.Traps;
 using NUnit.Framework;
 
@@ -42,7 +43,7 @@ namespace DungeonMaster.Game.Tests.Traps
         public void RollSave_Success_RollsNoDamage()
         {
             // d20 = 15, +0 мод, DC 11 -> успех. Очередь damage не должна быть задействована.
-            var resolver = new TrapResolver(new ScriptedRandom(new[] { 15, 4 }));
+            var resolver = new TrapResolver(new ScriptedRandom(new[] { 15, 4 }), BalanceSettings.DesignDocLiteral());
 
             var result = resolver.RollSave(TrapType.ArrowPressurePlate, Scores());
 
@@ -58,7 +59,7 @@ namespace DungeonMaster.Game.Tests.Traps
         public void RollSave_Success_DoesNotConsumeDamageRoll()
         {
             var random = new CountingRandom(new ScriptedRandom(new[] { 20 }));
-            var resolver = new TrapResolver(random);
+            var resolver = new TrapResolver(random, BalanceSettings.DesignDocLiteral());
 
             resolver.RollSave(TrapType.PitTrapdoor, Scores());
 
@@ -69,7 +70,7 @@ namespace DungeonMaster.Game.Tests.Traps
         public void RollSave_Failure_DealsDamageWithinDiceRange()
         {
             // d20 = 5 -> провал; урон 1d6 = 3.
-            var resolver = new TrapResolver(new ScriptedRandom(new[] { 5, 3 }));
+            var resolver = new TrapResolver(new ScriptedRandom(new[] { 5, 3 }), BalanceSettings.DesignDocLiteral());
 
             var result = resolver.RollSave(TrapType.SwingingPendulum, Scores());
 
@@ -80,7 +81,7 @@ namespace DungeonMaster.Game.Tests.Traps
         [Test]
         public void RollSave_Failure_DamageAlwaysInRange()
         {
-            var resolver = new TrapResolver(new SeededRandom(7));
+            var resolver = new TrapResolver(new SeededRandom(7), BalanceSettings.DesignDocLiteral());
             var weak = Scores(dex: 1);
 
             for (var i = 0; i < 500; i++)
@@ -101,7 +102,7 @@ namespace DungeonMaster.Game.Tests.Traps
         public void RollSave_UsesAbilityModifier()
         {
             // Dex 16 -> +3. 9 + 3 = 12 >= DC 12 -> успех.
-            var resolver = new TrapResolver(new ScriptedRandom(new[] { 9 }));
+            var resolver = new TrapResolver(new ScriptedRandom(new[] { 9 }), BalanceSettings.DesignDocLiteral());
 
             var result = resolver.RollSave(TrapType.PitTrapdoor, Scores(dex: 16));
 
@@ -114,7 +115,7 @@ namespace DungeonMaster.Game.Tests.Traps
         public void RollSave_NegativeModifier_CanFailEvenAtDc()
         {
             // Dex 8 -> -1. 12 - 1 = 11 < DC 12 -> провал.
-            var resolver = new TrapResolver(new ScriptedRandom(new[] { 12, 2 }));
+            var resolver = new TrapResolver(new ScriptedRandom(new[] { 12, 2 }), BalanceSettings.DesignDocLiteral());
 
             var result = resolver.RollSave(TrapType.PitTrapdoor, Scores(dex: 8));
 
@@ -127,14 +128,14 @@ namespace DungeonMaster.Game.Tests.Traps
         public void RollSave_GasCylinder_UsesConstitution()
         {
             // Dex 20 (+5) не должен помогать; Con 14 (+2): 10 + 2 = 12 >= 12.
-            var resolver = new TrapResolver(new ScriptedRandom(new[] { 10 }));
+            var resolver = new TrapResolver(new ScriptedRandom(new[] { 10 }), BalanceSettings.DesignDocLiteral());
 
             var result = resolver.RollSave(TrapType.GasCylinder, Scores(dex: 20, con: 14));
 
             Assert.That(result.SaveTotal, Is.EqualTo(12));
             Assert.That(result.Saved, Is.True);
 
-            var resolver2 = new TrapResolver(new ScriptedRandom(new[] { 10, 1 }));
+            var resolver2 = new TrapResolver(new ScriptedRandom(new[] { 10, 1 }), BalanceSettings.DesignDocLiteral());
             var failed = resolver2.RollSave(TrapType.GasCylinder, Scores(dex: 20, con: 10));
 
             Assert.That(failed.SaveTotal, Is.EqualTo(10));

@@ -31,6 +31,7 @@ namespace DungeonMaster.Game.Unity.Map
         private HexCoord? partyPosition;
         private HexCoord? hover;
         private HexEdges? ghostExits;
+        private HashSet<HexCoord> replayTraps;
 
         public HexMapElement()
         {
@@ -82,6 +83,26 @@ namespace DungeonMaster.Game.Unity.Map
         }
 
         public HexLayout Layout => new HexLayout(HexSize, contentRect.center);
+
+        /// <summary>
+        /// Ловушки, показываемые во время проигрывания хода вместо состояния карты
+        /// (логика уже убрала разряженные ловушки, а визуализация убирает их по событию). null — показывать карту.
+        /// </summary>
+        public IReadOnlyCollection<HexCoord> ReplayTraps => replayTraps;
+
+        public void SetReplayTraps(IEnumerable<HexCoord> coords)
+        {
+            replayTraps = coords == null ? null : new HashSet<HexCoord>(coords);
+            MarkDirtyRepaint();
+        }
+
+        public void RemoveReplayTrap(HexCoord coord)
+        {
+            if (replayTraps != null && replayTraps.Remove(coord))
+            {
+                MarkDirtyRepaint();
+            }
+        }
 
         public void SetHighlights(IEnumerable<HexCoord> coords)
         {
@@ -159,7 +180,7 @@ namespace DungeonMaster.Game.Unity.Map
                     HexPainter.Circle(painter, center, HexSize * 0.3f, LairCore);
                 }
 
-                if (cell.HasTrap)
+                if (replayTraps != null ? replayTraps.Contains(cell.Coord) : cell.HasTrap)
                 {
                     HexPainter.Circle(painter, center, HexSize * 0.24f, TrapColor);
                 }

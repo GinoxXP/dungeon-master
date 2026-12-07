@@ -3,4 +3,5 @@
   <Project Path="DungeonMaster.Core.Tests/DungeonMaster.Core.Tests.csproj" />
   <Project Path="DungeonMaster.Game/DungeonMaster.Game.csproj" />
   <Project Path="DungeonMaster.Game.Tests/DungeonMaster.Game.Tests.csproj" />
+  <Project Path="DungeonMaster.Balance/DungeonMaster.Balance.csproj" />
 </Solution>

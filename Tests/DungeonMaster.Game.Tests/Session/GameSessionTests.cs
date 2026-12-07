@@ -134,34 +134,50 @@ namespace DungeonMaster.Game.Tests.Session
         }
 
         [Test]
-        public void Traps_TriggerForEveryAliveHeroOnEntry()
+        public void Traps_TriggerOnEntry_AndAreSpentAfterUse()
         {
             var triggeredSomewhere = false;
             for (var seed = 0; seed < 30; seed++)
             {
                 var session = new GameSession(new SeededRandom(seed));
                 BuildDungeonWithTraps(session);
+                var armed = new HashSet<HexCoord>(session.Map.Cells.Where(c => c.HasTrap).Select(c => c.Coord));
 
                 var log = session.Ready();
-                var trapCells = new HashSet<HexCoord>(session.Map.Cells.Where(c => c.HasTrap).Select(c => c.Coord));
 
                 for (var i = 0; i < log.Count; i++)
                 {
-                    if (log[i] is PartyMoved moved && trapCells.Contains(moved.To))
+                    if (log[i] is PartyMoved moved && armed.Contains(moved.To))
                     {
                         Assert.That(log[i + 1], Is.TypeOf<TrapTriggered>(), $"seed {seed}");
                         triggeredSomewhere = true;
                     }
 
-                    if (log[i] is TrapTriggered triggered)
+                    if (log[i] is TrapTriggered triggered && !triggered.Result.Saved)
                     {
-                        Assert.That(triggered.Result.Damage, Is.GreaterThanOrEqualTo(0));
-                        Assert.That(triggered.Result.Saved, Is.EqualTo(triggered.Result.Damage == 0));
+                        Assert.That(triggered.Result.Damage, Is.GreaterThan(0));
+                    }
+
+                    if (log[i] is TrapSpent spent)
+                    {
+                        Assert.That(armed.Remove(spent.At), Is.True, $"seed {seed}: trap spent twice or never armed");
+                        Assert.That(session.Map.TryGetCell(spent.At, out var cell) && cell.HasTrap, Is.False);
                     }
                 }
             }
 
             Assert.That(triggeredSomewhere, Is.True);
+        }
+
+        [Test]
+        public void DesignDocLiteralBalance_KeepsTrapsArmed()
+        {
+            var session = new GameSession(new SeededRandom(3), null, Rules.BalanceSettings.DesignDocLiteral());
+            BuildDungeonWithTraps(session);
+            var armed = session.Map.Cells.Count(c => c.HasTrap);
+            var log = session.Ready();
+            Assert.That(log.OfType<TrapSpent>(), Is.Empty);
+            Assert.That(session.Map.Cells.Count(c => c.HasTrap), Is.EqualTo(armed));
         }
 
         [Test]

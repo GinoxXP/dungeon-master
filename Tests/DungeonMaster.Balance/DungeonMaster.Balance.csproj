@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Консольный симулятор баланса (см. docs/BALANCE.md) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../DungeonMaster.Game/DungeonMaster.Game.csproj" />
+  </ItemGroup>
+</Project>
