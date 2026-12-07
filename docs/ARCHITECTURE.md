@@ -41,7 +41,7 @@ Tests/                                    — NUnit-тесты логики (dot
 | Пространство имён | Содержимое |
 |---|---|
 | `Game.Dungeon` | `DungeonMap` (гексы → `DungeonCell`: проход + опциональная ловушка), логово игрока в (0,0), правила размещения, граф проходов, расстояния до логова, самая дальняя точка |
-| `Game.Cards` | `PassageCard`, `TrapCard`, `Hand` (лимиты 7/5), `CardDealer` (раздача: старт 7+3, раунд 3+2) |
+| `Game.Cards` | `PassageCard`, `TrapCard`, `Hand` (лимиты 7/5), `CardDealer` (раздача: старт 7+4, раунд 3+2) |
 | `Game.Traps` | `TrapType`, `TrapDefinition` (урон, характеристика спасброска, DC), `TrapCatalog` |
 | `Game.Characters` | `CharacterClass`, `ClassDefinition`, `Character`, `Hero`, `Boss`, `CharacterFactory`, `Leveling` (ХП, мастерство, рост характеристик) |
 | `Game.Parties` | `Party` (1–4 героя, скорость = минимум), `PartyFactory` |
