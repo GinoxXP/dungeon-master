@@ -56,9 +56,11 @@ Tests/                                    — NUnit-тесты логики (dot
 ## Game.Unity — `DungeonMaster.Game.Unity`
 
 Только представление и ввод.
-- `GameBootstrap` (MonoBehaviour) создаёт `GameSession` и связывает вьюхи;
-- `HexGridView` рисует карту (гекс-префабы/спрайты), подсветка допустимых клеток;
-- `EventPlayer` проигрывает журнал событий (корутины/твины);
+- `GameBootstrap` (MonoBehaviour на сцене Game) создаёт `GameSession` и `GameScreen` поверх `UIDocument`;
+- `GameScreen` (обычный класс, тестируется без MonoBehaviour) связывает сессию с деревом `GameScreen.uxml`,
+  обрабатывает ввод и проигрывает журнал событий через `VisualElement.schedule`;
+- `HexMapElement` рисует карту через Painter2D (ЛКМ — положить карточку, ПКМ — повернуть), подсветка допустимых клеток;
+- `HexHpBarElement`, `PassagePreviewElement` — ХП-гекс и миниатюра карточки прохода;
 - UI Toolkit (`UIDocument`, UXML/USS): рука снизу по центру (проходы слева, ловушки справа),
   ХП-бар-гекс слева от карт, карточки героев сверху, окно характеристик героя по клику.
 
