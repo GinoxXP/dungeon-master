@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="DungeonMaster.Core/DungeonMaster.Core.csproj" />
+  <Project Path="DungeonMaster.Core.Tests/DungeonMaster.Core.Tests.csproj" />
+</Solution>

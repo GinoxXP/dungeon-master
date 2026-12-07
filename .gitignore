@@ -112,3 +112,9 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+
+# NUnit-тесты логики (dotnet), вне Assets
+!/Tests/**/*.csproj
+!/Tests/*.slnx
+/Tests/**/bin/
+/Tests/**/obj/
