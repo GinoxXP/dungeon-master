@@ -81,6 +81,7 @@ namespace DungeonMaster.Game.Unity.UI
             hpContainer.Clear();
             HpBar = new HexHpBarElement();
             hpContainer.Add(HpBar);
+            HpBar.RegisterCallback<ClickEvent>(OnHpBarClicked);
 
             Map.HexClicked += OnHexClicked;
             Map.RotateRequested += RotateSelected;
@@ -121,7 +122,10 @@ namespace DungeonMaster.Game.Unity.UI
             private set => statusLabel.text = value;
         }
 
-        public Hero DetailsHero { get; private set; }
+        /// <summary>Персонаж (герой или босс), чьи характеристики открыты; null — окно закрыто.</summary>
+        public Character DetailsCharacter { get; private set; }
+
+        public Hero DetailsHero => DetailsCharacter as Hero;
 
         public void SelectCard(int cardId)
         {
@@ -250,18 +254,25 @@ namespace DungeonMaster.Game.Unity.UI
             }
         }
 
-        public void ShowHeroDetails(Hero hero)
+        public void ShowHeroDetails(Hero hero) => ShowCharacterDetails(hero);
+
+        /// <summary>Окно характеристик игрока (босса) — по клику на ХП-гекс.</summary>
+        public void ShowBossDetails() => ShowCharacterDetails(Session.Boss);
+
+        /// <summary>Окно характеристик героя или босса.</summary>
+        public void ShowCharacterDetails(Character character)
         {
-            DetailsHero = hero;
-            heroDetailsTitle.text = $"{hero.Name} — {GameTexts.ClassName(hero.Class)}, ур. {hero.Level}";
+            DetailsCharacter = character;
+            var hp = character is Hero hero ? HeroHp(hero) : DisplayedBossHp;
+            heroDetailsTitle.text = $"{character.Name} — {GameTexts.ClassName(character.Class)}, ур. {character.Level}";
             heroDetailsStats.Clear();
-            AddStat($"ХП: {HeroHp(hero)}/{hero.MaxHp}");
-            AddStat($"КД: {hero.ArmorClass}   Скорость: {hero.Speed}");
-            AddStat($"Атака: {GameTexts.Signed(hero.AttackModifier + hero.ProficiencyBonus)}   Урон: {hero.Damage}");
-            AddStat($"Бонус мастерства: {GameTexts.Signed(hero.ProficiencyBonus)}");
+            AddStat($"ХП: {hp}/{character.MaxHp}");
+            AddStat($"КД: {character.ArmorClass}   Скорость: {character.Speed}");
+            AddStat($"Атака: {GameTexts.Signed(character.AttackModifier)}   Урон: {character.Damage}");
+            AddStat($"Бонус мастерства: {GameTexts.Signed(character.ProficiencyBonus)}");
             foreach (Ability ability in Enum.GetValues(typeof(Ability)))
             {
-                var score = hero.Abilities[ability];
+                var score = character.Abilities[ability];
                 AddStat($"{GameTexts.AbilityName(ability)}: {score} ({GameTexts.Signed(AbilityMath.Modifier(score))})");
             }
 
@@ -270,14 +281,16 @@ namespace DungeonMaster.Game.Unity.UI
 
         public void HideHeroDetails()
         {
-            DetailsHero = null;
+            DetailsCharacter = null;
             heroDetails.AddToClassList(HiddenClass);
         }
+
+        private int DisplayedBossHp => IsReplaying ? displayedBossHp : Session.Boss.CurrentHp;
 
         public void Refresh()
         {
             roundLabel.text = GameTexts.Round(Session.Round, Session.Boss.Level);
-            HpBar.SetValue(IsReplaying ? displayedBossHp : Session.Boss.CurrentHp, Session.Boss.MaxHp);
+            HpBar.SetValue(DisplayedBossHp, Session.Boss.MaxHp);
             Map.PartyPosition = IsReplaying ? Map.PartyPosition : null;
             readyButton.SetEnabled(!IsReplaying && Session.Phase == GamePhase.Building);
             RefreshHand();
@@ -291,6 +304,7 @@ namespace DungeonMaster.Game.Unity.UI
             scheduledStep = null;
             Map.HexClicked -= OnHexClicked;
             Map.RotateRequested -= RotateSelected;
+            HpBar.UnregisterCallback<ClickEvent>(OnHpBarClicked);
             root.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             readyButton.clicked -= PressReady;
             rotateLeftButton.clicked -= RotateLeft;
@@ -551,6 +565,8 @@ namespace DungeonMaster.Game.Unity.UI
 
             ClickHex(coord);
         }
+
+        private void OnHpBarClicked(ClickEvent evt) => ShowBossDetails();
 
         private void OnKeyDown(KeyDownEvent evt)
         {
