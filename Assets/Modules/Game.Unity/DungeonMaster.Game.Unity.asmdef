@@ -3,7 +3,8 @@
     "rootNamespace": "DungeonMaster.Game.Unity",
     "references": [
         "DungeonMaster.Core",
-        "DungeonMaster.Game"
+        "DungeonMaster.Game",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
