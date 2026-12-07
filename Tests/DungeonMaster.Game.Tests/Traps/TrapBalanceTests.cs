@@ -63,7 +63,7 @@ namespace DungeonMaster.Game.Tests.Traps
             var settings = new BalanceSettings();
             Assert.That(settings.TrapDiceMultiplier, Is.EqualTo(4));
             Assert.That(settings.TrapDiceLevelStep, Is.EqualTo(2));
-            Assert.That(settings.SingleUseTraps, Is.True);
+            Assert.That(settings.SingleUseTraps, Is.False);
             Assert.That(settings.HalfDamageOnSave, Is.True);
             Assert.That(settings.PartySizeWeights, Is.EqualTo(new[] { 5, 20, 35, 40 }));
         }
