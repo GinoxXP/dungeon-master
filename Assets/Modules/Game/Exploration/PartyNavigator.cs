@@ -5,10 +5,10 @@ using DungeonMaster.Game.Dungeon;
 
 namespace DungeonMaster.Game.Exploration
 {
-    /// <summary>Планирует путь отряда: идёт к ближайшему к логову соседу, на перекрёстках иногда ошибается, в тупиках разворачивается.</summary>
+    /// <summary>Планирует путь отряда: идёт к ближайшему к логову соседу, на перекрёстках ошибается в половине случаев, в тупиках разворачивается.</summary>
     public sealed class PartyNavigator
     {
-        public const double DefaultWrongTurnChance = 0.25;
+        public const double DefaultWrongTurnChance = 0.5;
         public const int DefaultMaxSteps = 500;
 
         private readonly IRandom random;
