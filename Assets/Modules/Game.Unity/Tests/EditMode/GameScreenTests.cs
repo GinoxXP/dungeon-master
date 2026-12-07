@@ -360,6 +360,48 @@ namespace DungeonMaster.Game.Unity.Tests
         }
 
         [Test]
+        public void Rules_HiddenByDefault()
+        {
+            Assert.That(screen.IsRulesVisible, Is.False);
+            Assert.That(root.Q("rules").ClassListContains(GameScreen.HiddenClass), Is.True);
+        }
+
+        [Test]
+        public void Rules_ShownOnStart_ClosedByButton()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 0f, showRules: true);
+            Assert.That(screen.IsRulesVisible, Is.True);
+
+            UiTestUtils.Click(root.Q<Button>("rules-close"));
+            Assert.That(screen.IsRulesVisible, Is.False);
+        }
+
+        [Test]
+        public void Rules_BlockHotkeys_EscapeCloses()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 0f, showRules: true);
+
+            Assert.That(screen.HandleKey(UnityEngine.KeyCode.Space), Is.True);
+            Assert.That(screen.IsFastForward, Is.False);
+            Assert.That(screen.IsRulesVisible, Is.True);
+
+            screen.HandleKey(UnityEngine.KeyCode.Escape);
+            Assert.That(screen.IsRulesVisible, Is.False);
+        }
+
+        [Test]
+        public void Rules_HiddenAgainOnRestartScreen()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 0f, showRules: true);
+            screen.Dispose();
+            screen = new GameScreen(root, session, 0f);
+            Assert.That(screen.IsRulesVisible, Is.False);
+        }
+
+        [Test]
         public void SpawnCandidates_AreFarthestCellsWhileBuilding()
         {
             Assert.That(screen.Map.SpawnCandidates, Is.EquivalentTo(session.Map.GetFarthestCells()));

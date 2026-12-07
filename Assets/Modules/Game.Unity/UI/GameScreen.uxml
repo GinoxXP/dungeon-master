@@ -36,5 +36,13 @@
                 <ui:Button name="restart-button" text="Новая игра" class="ready-button" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:VisualElement name="rules" class="overlay hidden">
+            <ui:VisualElement class="overlay__panel rules__panel">
+                <ui:Label text="Правила" class="overlay__title" />
+                <ui:Label text="1. Строй запутанное подземелье — на развилке герои выбирают случайное направление." class="rules__item" />
+                <ui:Label text="2. Ставь ловушки на закольцованных фрагментах — герои активируют их несколько раз." class="rules__item" />
+                <ui:Button name="rules-close" text="Понятно" class="ready-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
