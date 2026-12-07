@@ -20,8 +20,8 @@ namespace DungeonMaster.Game.Tests.Session
 
             Assert.That(session.Round, Is.EqualTo(1));
             Assert.That(session.Phase, Is.EqualTo(GamePhase.Building));
-            Assert.That(session.Hand.Passages.Count, Is.EqualTo(5));
-            Assert.That(session.Hand.Traps.Count, Is.EqualTo(2));
+            Assert.That(session.Hand.Passages.Count, Is.EqualTo(7));
+            Assert.That(session.Hand.Traps.Count, Is.EqualTo(3));
             Assert.That(session.Boss.Level, Is.EqualTo(GameSession.BossStartLevel));
             Assert.That(session.Boss.MaxHp, Is.EqualTo(31));
             Assert.That(session.Party.Members.Count, Is.InRange(1, 4));
@@ -53,7 +53,7 @@ namespace DungeonMaster.Game.Tests.Session
             var result = session.PlacePassage(card.Id, new HexCoord(5, 0));
             Assert.That(result.Error, Is.EqualTo(CommandError.Placement));
             Assert.That(result.PlacementError, Is.EqualTo(PlacementError.NotConnected));
-            Assert.That(session.Hand.Passages.Count, Is.EqualTo(5));
+            Assert.That(session.Hand.Passages.Count, Is.EqualTo(7));
         }
 
         [Test]
@@ -92,7 +92,7 @@ namespace DungeonMaster.Game.Tests.Session
 
             var position = PlaceAnyPassage(session);
             Assert.That(session.PlaceTrap(trap.Id, position).Success, Is.True);
-            Assert.That(session.Hand.Traps.Count, Is.EqualTo(1));
+            Assert.That(session.Hand.Traps.Count, Is.EqualTo(2));
             Assert.That(session.Map.TryGetCell(position, out var cell) && cell.HasTrap, Is.True);
         }
 
@@ -125,7 +125,7 @@ namespace DungeonMaster.Game.Tests.Session
                 Assert.That(session.Boss.Level, Is.EqualTo(4));
                 Assert.That(session.Boss.CurrentHp, Is.EqualTo(session.Boss.MaxHp));
                 Assert.That(session.Party.Members.All(h => h.Level == 2), Is.True);
-                Assert.That(session.Hand.Traps.Count, Is.EqualTo(4));
+                Assert.That(session.Hand.Traps.Count, Is.EqualTo(5));
                 Assert.That(log.Last(), Is.TypeOf<RoundStarted>());
                 return;
             }

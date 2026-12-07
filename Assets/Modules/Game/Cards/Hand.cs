@@ -6,7 +6,7 @@ namespace DungeonMaster.Game.Cards
     /// <summary>Рука игрока: не более 5 карт проходов и 5 карт ловушек.</summary>
     public sealed class Hand
     {
-        public const int MaxPassages = 5;
+        public const int MaxPassages = 7;
         public const int MaxTraps = 5;
 
         private readonly List<PassageCard> passages = new List<PassageCard>();

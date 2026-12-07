@@ -73,7 +73,7 @@ namespace DungeonMaster.Game.Tests.Cards
             var extraPassage = Passage(100);
             Assert.That(hand.CanAdd(extraPassage), Is.False);
             Assert.That(hand.TryAdd(extraPassage), Is.False);
-            Assert.That(hand.Passages.Count, Is.EqualTo(5));
+            Assert.That(hand.Passages.Count, Is.EqualTo(Hand.MaxPassages));
 
             var trap = new TrapCard(200, TrapType.FloorRune);
             Assert.That(hand.CanAdd(trap), Is.True);
@@ -83,7 +83,7 @@ namespace DungeonMaster.Game.Tests.Cards
             }
 
             Assert.That(hand.TryAdd(trap), Is.False);
-            Assert.That(hand.Traps.Count, Is.EqualTo(5));
+            Assert.That(hand.Traps.Count, Is.EqualTo(Hand.MaxTraps));
         }
 
         [Test]
@@ -138,16 +138,16 @@ namespace DungeonMaster.Game.Tests.Cards
         }
 
         [Test]
-        public void Dealer_Initial_Gives5PassagesAnd2Traps()
+        public void Dealer_Initial_Gives7PassagesAnd3Traps()
         {
             var hand = new Hand();
             var dealer = new CardDealer(new SeededRandom(1));
 
             var dealt = dealer.DealInitial(hand);
 
-            Assert.That(dealt.Count, Is.EqualTo(7));
-            Assert.That(hand.Passages.Count, Is.EqualTo(5));
-            Assert.That(hand.Traps.Count, Is.EqualTo(2));
+            Assert.That(dealt.Count, Is.EqualTo(10));
+            Assert.That(hand.Passages.Count, Is.EqualTo(7));
+            Assert.That(hand.Traps.Count, Is.EqualTo(3));
         }
 
         [Test]
@@ -161,8 +161,8 @@ namespace DungeonMaster.Game.Tests.Cards
 
             Assert.That(dealt.OfType<PassageCard>().Count(), Is.EqualTo(0));
             Assert.That(dealt.OfType<TrapCard>().Count(), Is.EqualTo(2));
-            Assert.That(hand.Passages.Count, Is.EqualTo(5));
-            Assert.That(hand.Traps.Count, Is.EqualTo(4));
+            Assert.That(hand.Passages.Count, Is.EqualTo(7));
+            Assert.That(hand.Traps.Count, Is.EqualTo(5));
         }
 
         [Test]
@@ -185,7 +185,7 @@ namespace DungeonMaster.Game.Tests.Cards
 
             var dealt = dealer.Deal(hand, 10, 10);
 
-            Assert.That(dealt.Count, Is.EqualTo(10));
+            Assert.That(dealt.Count, Is.EqualTo(Hand.MaxPassages + Hand.MaxTraps));
             Assert.That(hand.Passages.Count, Is.EqualTo(Hand.MaxPassages));
             Assert.That(hand.Traps.Count, Is.EqualTo(Hand.MaxTraps));
         }

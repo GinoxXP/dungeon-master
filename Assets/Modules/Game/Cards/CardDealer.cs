@@ -9,8 +9,8 @@ namespace DungeonMaster.Game.Cards
     /// <summary>Создаёт карты и раздаёт их в руку с учётом лимитов.</summary>
     public sealed class CardDealer
     {
-        public const int InitialPassages = 5;
-        public const int InitialTraps = 2;
+        public const int InitialPassages = 7;
+        public const int InitialTraps = 3;
         public const int RoundPassages = 3;
         public const int RoundTraps = 2;
 
