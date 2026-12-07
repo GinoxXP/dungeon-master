@@ -1,0 +1,35 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:Style src="GameScreen.uss" />
+    <ui:VisualElement name="screen" class="screen">
+        <ui:VisualElement name="map-container" class="map-container" />
+        <ui:VisualElement name="top-bar" class="top-bar" picking-mode="Ignore">
+            <ui:Label name="round-label" class="round-label" />
+            <ui:VisualElement name="hero-cards" class="hero-cards" />
+        </ui:VisualElement>
+        <ui:Label name="status-label" class="status-label" picking-mode="Ignore" />
+        <ui:VisualElement name="bottom-bar" class="bottom-bar" picking-mode="Ignore">
+            <ui:VisualElement name="hp-bar-container" class="hp-bar-container" />
+            <ui:VisualElement name="passage-cards" class="card-row card-row--passages" />
+            <ui:VisualElement name="trap-cards" class="card-row card-row--traps" />
+            <ui:VisualElement name="actions" class="actions">
+                <ui:VisualElement class="actions__rotate">
+                    <ui:Button name="rotate-left" text="←" class="rotate-button" />
+                    <ui:Button name="rotate-right" text="→" class="rotate-button" />
+                </ui:VisualElement>
+                <ui:Button name="ready-button" text="Готов" class="ready-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement name="hero-details" class="hero-details hidden">
+            <ui:Label name="hero-details-title" class="hero-details__title" />
+            <ui:VisualElement name="hero-details-stats" class="hero-details__stats" />
+            <ui:Button name="hero-details-close" text="Закрыть" />
+        </ui:VisualElement>
+        <ui:VisualElement name="game-over" class="overlay hidden">
+            <ui:VisualElement class="overlay__panel">
+                <ui:Label text="Поражение" class="overlay__title" />
+                <ui:Label name="game-over-label" class="overlay__text" />
+                <ui:Button name="restart-button" text="Новая игра" class="ready-button" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

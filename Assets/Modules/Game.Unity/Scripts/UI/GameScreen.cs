@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DungeonMaster.Core.Hex;
+using DungeonMaster.Core.Stats;
+using DungeonMaster.Game.Cards;
+using DungeonMaster.Game.Characters;
+using DungeonMaster.Game.Dungeon;
+using DungeonMaster.Game.Events;
+using DungeonMaster.Game.Parties;
+using DungeonMaster.Game.Session;
+using DungeonMaster.Game.Unity.Map;
+using DungeonMaster.Game.Unity.Presentation;
+using UnityEngine.UIElements;
+
+namespace DungeonMaster.Game.Unity.UI
+{
+    /// <summary>
+    /// Контроллер экрана игры: связывает <see cref="GameSession"/> с деревом UI Toolkit (GameScreen.uxml)
+    /// и проигрывает журнал событий раунда. Не зависит от MonoBehaviour — тестируется в EditMode.
+    /// </summary>
+    public sealed class GameScreen : IDisposable
+    {
+        public const string HiddenClass = "hidden";
+        public const string SelectedCardClass = "card--selected";
+        public const string DeadHeroClass = "hero-card--dead";
+
+        private readonly VisualElement root;
+        private readonly float stepDelaySeconds;
+        private readonly VisualElement passageRow;
+        private readonly VisualElement trapRow;
+        private readonly VisualElement heroRow;
+        private readonly Label roundLabel;
+        private readonly Label statusLabel;
+        private readonly Button readyButton;
+        private readonly Button rotateLeftButton;
+        private readonly Button rotateRightButton;
+        private readonly VisualElement heroDetails;
+        private readonly Label heroDetailsTitle;
+        private readonly VisualElement heroDetailsStats;
+        private readonly Button heroDetailsClose;
+        private readonly VisualElement gameOverPanel;
+        private readonly Label gameOverLabel;
+        private readonly Button restartButton;
+        private readonly Dictionary<int, int> displayedHeroHp = new Dictionary<int, int>();
+
+        private Party displayedParty;
+        private int displayedBossHp;
+        private Queue<IGameEvent> pendingEvents;
+        private IVisualElementScheduledItem scheduledStep;
+
+        public GameScreen(VisualElement root, GameSession session, float stepDelaySeconds)
+        {
+            this.root = root ?? throw new ArgumentNullException(nameof(root));
+            Session = session ?? throw new ArgumentNullException(nameof(session));
+            this.stepDelaySeconds = stepDelaySeconds;
+
+            passageRow = Require<VisualElement>("passage-cards");
+            trapRow = Require<VisualElement>("trap-cards");
+            heroRow = Require<VisualElement>("hero-cards");
+            roundLabel = Require<Label>("round-label");
+            statusLabel = Require<Label>("status-label");
+            readyButton = Require<Button>("ready-button");
+            rotateLeftButton = Require<Button>("rotate-left");
+            rotateRightButton = Require<Button>("rotate-right");
+            heroDetails = Require<VisualElement>("hero-details");
+            heroDetailsTitle = Require<Label>("hero-details-title");
+            heroDetailsStats = Require<VisualElement>("hero-details-stats");
+            heroDetailsClose = Require<Button>("hero-details-close");
+            gameOverPanel = Require<VisualElement>("game-over");
+            gameOverLabel = Require<Label>("game-over-label");
+            restartButton = Require<Button>("restart-button");
+
+            var mapContainer = Require<VisualElement>("map-container");
+            mapContainer.Clear();
+            Map = new HexMapElement { Map = session.Map };
+            mapContainer.Add(Map);
+
+            var hpContainer = Require<VisualElement>("hp-bar-container");
+            hpContainer.Clear();
+            HpBar = new HexHpBarElement();
+            hpContainer.Add(HpBar);
+
+            Map.HexClicked += OnHexClicked;
+            readyButton.clicked += PressReady;
+            rotateLeftButton.clicked += RotateLeft;
+            rotateRightButton.clicked += RotateRight;
+            heroDetailsClose.clicked += HideHeroDetails;
+            restartButton.clicked += OnRestartClicked;
+            Session.StateChanged += Refresh;
+
+            heroDetails.AddToClassList(HiddenClass);
+            gameOverPanel.AddToClassList(HiddenClass);
+            SyncDisplayedState();
+            Status = Describe(session.InitialEvents.LastOrDefault()) ?? string.Empty;
+            Refresh();
+        }
+
+        /// <summary>Игрок нажал «Новая игра» на экране поражения.</summary>
+        public event Action RestartRequested;
+
+        public GameSession Session { get; }
+
+        public HexMapElement Map { get; }
+
+        public HexHpBarElement HpBar { get; }
+
+        public int? SelectedCardId { get; private set; }
+
+        /// <summary>Идёт проигрывание журнала раунда — ввод игрока заблокирован.</summary>
+        public bool IsReplaying => pendingEvents != null;
+
+        public string Status
+        {
+            get => statusLabel.text;
+            private set => statusLabel.text = value;
+        }
+
+        public Hero DetailsHero { get; private set; }
+
+        public void SelectCard(int cardId)
+        {
+            if (IsReplaying)
+            {
+                return;
+            }
+
+            SelectedCardId = SelectedCardId == cardId || Session.Hand.Find(cardId) == null ? (int?)null : cardId;
+            Refresh();
+        }
+
+        public void RotateSelected(int steps)
+        {
+            if (IsReplaying || !SelectedCardId.HasValue)
+            {
+                return;
+            }
+
+            var result = Session.RotatePassage(SelectedCardId.Value, steps);
+            if (!result.Success)
+            {
+                Status = GameTexts.Command(result);
+            }
+        }
+
+        /// <summary>Попытка положить выбранную карточку на гекс.</summary>
+        public CommandResult ClickHex(HexCoord coord)
+        {
+            if (IsReplaying)
+            {
+                return CommandResult.Fail(CommandError.WrongPhase);
+            }
+
+            if (!SelectedCardId.HasValue)
+            {
+                var none = CommandResult.Fail(CommandError.CardNotFound);
+                Status = GameTexts.Command(none);
+                return none;
+            }
+
+            var card = Session.Hand.Find(SelectedCardId.Value);
+            var result = card != null && card.Kind == CardKind.Trap
+                ? Session.PlaceTrap(SelectedCardId.Value, coord)
+                : Session.PlacePassage(SelectedCardId.Value, coord);
+
+            if (result.Success)
+            {
+                SelectedCardId = null;
+                Status = string.Empty;
+                Refresh();
+            }
+            else
+            {
+                Status = GameTexts.Command(result);
+            }
+
+            return result;
+        }
+
+        public void PressReady()
+        {
+            if (IsReplaying || Session.Phase != GamePhase.Building)
+            {
+                return;
+            }
+
+            SelectedCardId = null;
+            HideHeroDetails();
+            SyncDisplayedState();
+            var log = Session.Ready();
+            pendingEvents = new Queue<IGameEvent>(log);
+            Refresh();
+
+            if (stepDelaySeconds <= 0f)
+            {
+                while (pendingEvents != null)
+                {
+                    PlayNextEvent();
+                }
+            }
+            else
+            {
+                ScheduleNextEvent();
+            }
+        }
+
+        /// <summary>Мгновенно доиграть журнал (например, по клику «Пропустить»).</summary>
+        public void SkipReplay()
+        {
+            scheduledStep?.Pause();
+            scheduledStep = null;
+            while (pendingEvents != null)
+            {
+                PlayNextEvent();
+            }
+        }
+
+        public void ShowHeroDetails(Hero hero)
+        {
+            DetailsHero = hero;
+            heroDetailsTitle.text = $"{hero.Name} — {GameTexts.ClassName(hero.Class)}, ур. {hero.Level}";
+            heroDetailsStats.Clear();
+            AddStat($"ХП: {HeroHp(hero)}/{hero.MaxHp}");
+            AddStat($"КД: {hero.ArmorClass}   Скорость: {hero.Speed}");
+            AddStat($"Атака: {GameTexts.Signed(hero.AttackModifier + hero.ProficiencyBonus)}   Урон: {hero.Damage}");
+            AddStat($"Бонус мастерства: {GameTexts.Signed(hero.ProficiencyBonus)}");
+            foreach (Ability ability in Enum.GetValues(typeof(Ability)))
+            {
+                var score = hero.Abilities[ability];
+                AddStat($"{GameTexts.AbilityName(ability)}: {score} ({GameTexts.Signed(AbilityMath.Modifier(score))})");
+            }
+
+            heroDetails.RemoveFromClassList(HiddenClass);
+        }
+
+        public void HideHeroDetails()
+        {
+            DetailsHero = null;
+            heroDetails.AddToClassList(HiddenClass);
+        }
+
+        public void Refresh()
+        {
+            roundLabel.text = GameTexts.Round(Session.Round, Session.Boss.Level);
+            HpBar.SetValue(IsReplaying ? displayedBossHp : Session.Boss.CurrentHp, Session.Boss.MaxHp);
+            Map.PartyPosition = IsReplaying ? Map.PartyPosition : null;
+            readyButton.SetEnabled(!IsReplaying && Session.Phase == GamePhase.Building);
+            RefreshHand();
+            RefreshHeroes();
+            RefreshHighlights();
+        }
+
+        public void Dispose()
+        {
+            scheduledStep?.Pause();
+            scheduledStep = null;
+            Map.HexClicked -= OnHexClicked;
+            readyButton.clicked -= PressReady;
+            rotateLeftButton.clicked -= RotateLeft;
+            rotateRightButton.clicked -= RotateRight;
+            heroDetailsClose.clicked -= HideHeroDetails;
+            restartButton.clicked -= OnRestartClicked;
+            Session.StateChanged -= Refresh;
+        }
+
+        private void RefreshHand()
+        {
+            passageRow.Clear();
+            foreach (var card in Session.Hand.Passages)
+            {
+                var element = CreateCardElement(card);
+                var preview = new PassagePreviewElement { Exits = card.Exits };
+                element.Add(preview);
+                passageRow.Add(element);
+            }
+
+            trapRow.Clear();
+            foreach (var card in Session.Hand.Traps)
+            {
+                var element = CreateCardElement(card);
+                element.AddToClassList("card--trap");
+                var title = new Label(card.Definition.DisplayName);
+                title.AddToClassList("card__title");
+                var summary = new Label(GameTexts.TrapSummary(card.Definition));
+                summary.AddToClassList("card__summary");
+                element.Add(title);
+                element.Add(summary);
+                trapRow.Add(element);
+            }
+
+            var selected = SelectedCardId.HasValue ? Session.Hand.Find(SelectedCardId.Value) : null;
+            var rotatable = selected != null && selected.Kind == CardKind.Passage;
+            rotateLeftButton.SetEnabled(rotatable && !IsReplaying);
+            rotateRightButton.SetEnabled(rotatable && !IsReplaying);
+        }
+
+        private VisualElement CreateCardElement(Card card)
+        {
+            var element = new VisualElement { name = "card-" + card.Id };
+            element.AddToClassList("card");
+            if (SelectedCardId == card.Id)
+            {
+                element.AddToClassList(SelectedCardClass);
+            }
+
+            var id = card.Id;
+            element.RegisterCallback<ClickEvent>(_ => SelectCard(id));
+            return element;
+        }
+
+        private void RefreshHeroes()
+        {
+            heroRow.Clear();
+            var party = IsReplaying ? displayedParty : Session.Party;
+            foreach (var hero in party.Members)
+            {
+                var card = new VisualElement { name = "hero-" + hero.Id };
+                card.AddToClassList("hero-card");
+                var hp = HeroHp(hero);
+                if (hp <= 0)
+                {
+                    card.AddToClassList(DeadHeroClass);
+                }
+
+                var nameLabel = new Label(hero.Name);
+                nameLabel.AddToClassList("hero-card__name");
+                var classLabel = new Label($"{GameTexts.ClassName(hero.Class)}, ур. {hero.Level}");
+                classLabel.AddToClassList("hero-card__class");
+                var hpLabel = new Label($"ХП {hp}/{hero.MaxHp}");
+                hpLabel.AddToClassList("hero-card__hp");
+                card.Add(nameLabel);
+                card.Add(classLabel);
+                card.Add(hpLabel);
+
+                var target = hero;
+                card.RegisterCallback<ClickEvent>(_ => ShowHeroDetails(target));
+                heroRow.Add(card);
+            }
+        }
+
+        private void RefreshHighlights()
+        {
+            var selected = !IsReplaying && SelectedCardId.HasValue ? Session.Hand.Find(SelectedCardId.Value) : null;
+            if (selected is PassageCard passage)
+            {
+                Map.SetHighlights(Session.Map.GetValidPassagePositions(passage.Exits));
+                Map.GhostExits = passage.Exits;
+            }
+            else if (selected is TrapCard)
+            {
+                Map.SetHighlights(Session.Map.Cells
+                    .Where(c => Session.Map.CanPlaceTrap(c.Coord) == PlacementError.None)
+                    .Select(c => c.Coord));
+                Map.GhostExits = null;
+            }
+            else
+            {
+                Map.SetHighlights(null);
+                Map.GhostExits = null;
+            }
+        }
+
+        private void ScheduleNextEvent()
+        {
+            if (pendingEvents == null)
+            {
+                return;
+            }
+
+            var next = pendingEvents.Peek();
+            var delay = next is PartyMoved ? stepDelaySeconds : stepDelaySeconds * 2.5f;
+            scheduledStep = root.schedule.Execute(() =>
+            {
+                PlayNextEvent();
+                ScheduleNextEvent();
+            }).StartingIn((long)(delay * 1000f));
+        }
+
+        private void PlayNextEvent()
+        {
+            if (pendingEvents == null || pendingEvents.Count == 0)
+            {
+                FinishReplay();
+                return;
+            }
+
+            var gameEvent = pendingEvents.Dequeue();
+            Apply(gameEvent);
+            var text = Describe(gameEvent);
+            if (text != null)
+            {
+                Status = text;
+            }
+
+            if (pendingEvents.Count == 0)
+            {
+                FinishReplay();
+            }
+            else
+            {
+                Refresh();
+            }
+        }
+
+        private void Apply(IGameEvent gameEvent)
+        {
+            switch (gameEvent)
+            {
+                case PartySpawned spawned:
+                    Map.PartyPosition = spawned.At;
+                    break;
+                case PartyMoved moved:
+                    Map.PartyPosition = moved.To;
+                    break;
+                case TrapTriggered trap:
+                    DamageHero(trap.Hero, trap.Result.Damage);
+                    break;
+                case AttackResolved attack:
+                    if (attack.Result.Target is Hero hero)
+                    {
+                        DamageHero(hero, attack.Result.Damage);
+                    }
+                    else
+                    {
+                        displayedBossHp = Math.Max(0, displayedBossHp - attack.Result.Damage);
+                    }
+
+                    break;
+                case GameOver over:
+                    gameOverLabel.text = GameTexts.Describe(over);
+                    gameOverPanel.RemoveFromClassList(HiddenClass);
+                    break;
+            }
+        }
+
+        private void FinishReplay()
+        {
+            pendingEvents = null;
+            scheduledStep = null;
+            Map.PartyPosition = null;
+            if (Session.Phase == GamePhase.GameOver)
+            {
+                gameOverPanel.RemoveFromClassList(HiddenClass);
+            }
+
+            SyncDisplayedState();
+            Refresh();
+        }
+
+        private void SyncDisplayedState()
+        {
+            displayedParty = Session.Party;
+            displayedBossHp = Session.Boss.CurrentHp;
+            displayedHeroHp.Clear();
+            foreach (var hero in displayedParty.Members)
+            {
+                displayedHeroHp[hero.Id] = hero.CurrentHp;
+            }
+        }
+
+        private void DamageHero(Hero hero, int damage)
+        {
+            displayedHeroHp[hero.Id] = Math.Max(0, HeroHp(hero) - damage);
+        }
+
+        private int HeroHp(Hero hero)
+        {
+            return displayedHeroHp.TryGetValue(hero.Id, out var hp) ? hp : hero.CurrentHp;
+        }
+
+        private void AddStat(string text)
+        {
+            var label = new Label(text);
+            label.AddToClassList("hero-details__stat");
+            heroDetailsStats.Add(label);
+        }
+
+        private void OnHexClicked(HexCoord coord, int button)
+        {
+            if (button == 1)
+            {
+                RotateSelected(1);
+                return;
+            }
+
+            ClickHex(coord);
+        }
+
+        private void RotateLeft() => RotateSelected(-1);
+
+        private void RotateRight() => RotateSelected(1);
+
+        private void OnRestartClicked() => RestartRequested?.Invoke();
+
+        private static string Describe(IGameEvent gameEvent) => gameEvent == null ? null : GameTexts.Describe(gameEvent);
+
+        private T Require<T>(string elementName) where T : VisualElement
+        {
+            var element = root.Q<T>(elementName);
+            if (element == null)
+            {
+                throw new InvalidOperationException($"GameScreen.uxml: element '{elementName}' of type {typeof(T).Name} not found.");
+            }
+
+            return element;
+        }
+    }
+}

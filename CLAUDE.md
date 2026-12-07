@@ -21,6 +21,7 @@
 
 - Разделяй тесты интерфейса и логики. Запускай через UTF только тесты интерфейса, для логики используй NUnit.
 - Тесты логики: `dotnet test Tests/DungeonMaster.Logic.slnx` (фильтр: `--filter FullyQualifiedName~<Namespace>`). Код Core/Game пишется на C# 9 без UnityEngine
+- Тесты интерфейса: UTF EditMode, сборка `DungeonMaster.Game.Unity.Tests.EditMode` (Assets/Modules/Game.Unity/Tests/EditMode)
 - Не запускай все тесты на каждое изменение. Запускай ту группу тестов, которые относятся к задаче
 
 ## Правила

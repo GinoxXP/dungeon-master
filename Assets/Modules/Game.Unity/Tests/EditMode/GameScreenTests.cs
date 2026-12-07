@@ -1,0 +1,207 @@
+using System.Linq;
+using DungeonMaster.Core.Hex;
+using DungeonMaster.Core.Random;
+using DungeonMaster.Game.Characters;
+using DungeonMaster.Game.Session;
+using DungeonMaster.Game.Unity.UI;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine.UIElements;
+
+namespace DungeonMaster.Game.Unity.Tests
+{
+    public class GameScreenTests
+    {
+        private const string UxmlPath = "Assets/Modules/Game.Unity/UI/GameScreen.uxml";
+
+        private VisualElement root;
+        private GameSession session;
+        private GameScreen screen;
+
+        [SetUp]
+        public void SetUp()
+        {
+            var tree = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(UxmlPath);
+            Assert.That(tree, Is.Not.Null, UxmlPath);
+            root = new VisualElement();
+            tree.CloneTree(root);
+            session = new GameSession(new SeededRandom(1), CharacterClass.Fighter);
+            screen = new GameScreen(root, session, 0f);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            screen.Dispose();
+        }
+
+        [Test]
+        public void Hand_ShowsPassagesLeftAndTrapsRight()
+        {
+            var passages = root.Q("passage-cards");
+            var traps = root.Q("trap-cards");
+            Assert.That(passages.childCount, Is.EqualTo(5));
+            Assert.That(traps.childCount, Is.EqualTo(2));
+            var bottom = root.Q("bottom-bar");
+            Assert.That(bottom.IndexOf(root.Q("hp-bar-container")), Is.LessThan(bottom.IndexOf(passages)));
+            Assert.That(bottom.IndexOf(passages), Is.LessThan(bottom.IndexOf(traps)));
+        }
+
+        [Test]
+        public void HpBar_ShowsBossHp()
+        {
+            Assert.That(screen.HpBar.Text, Is.EqualTo("31/31"));
+            Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.CurrentHp));
+        }
+
+        [Test]
+        public void HeroCards_ShowWholeParty()
+        {
+            var heroes = root.Q("hero-cards");
+            Assert.That(heroes.childCount, Is.EqualTo(session.Party.Members.Count));
+            var first = session.Party.Members[0];
+            Assert.That(root.Q("hero-" + first.Id).Q<Label>(className: "hero-card__name").text, Is.EqualTo(first.Name));
+        }
+
+        [Test]
+        public void HeroDetails_ShowAndHide()
+        {
+            var details = root.Q("hero-details");
+            Assert.That(details.ClassListContains(GameScreen.HiddenClass), Is.True);
+
+            var hero = session.Party.Members[0];
+            screen.ShowHeroDetails(hero);
+            Assert.That(details.ClassListContains(GameScreen.HiddenClass), Is.False);
+            Assert.That(root.Q<Label>("hero-details-title").text, Does.Contain(hero.Name));
+            Assert.That(root.Q("hero-details-stats").childCount, Is.EqualTo(4 + 6));
+
+            screen.HideHeroDetails();
+            Assert.That(details.ClassListContains(GameScreen.HiddenClass), Is.True);
+        }
+
+        [Test]
+        public void SelectingPassage_HighlightsValidPositions()
+        {
+            var card = session.Hand.Passages[0];
+            screen.SelectCard(card.Id);
+
+            Assert.That(screen.SelectedCardId, Is.EqualTo(card.Id));
+            Assert.That(root.Q("card-" + card.Id).ClassListContains(GameScreen.SelectedCardClass), Is.True);
+            Assert.That(screen.Map.Highlights, Is.EquivalentTo(session.Map.GetValidPassagePositions(card.Exits)));
+            Assert.That(screen.Map.GhostExits, Is.EqualTo(card.Exits));
+
+            screen.SelectCard(card.Id);
+            Assert.That(screen.SelectedCardId, Is.Null);
+            Assert.That(screen.Map.Highlights, Is.Empty);
+        }
+
+        [Test]
+        public void RotateButtons_RotateSelectedPassage()
+        {
+            var card = session.Hand.Passages[0];
+            var original = card.Exits;
+            screen.SelectCard(card.Id);
+
+            UiTestUtils.Click(root.Q<Button>("rotate-right"));
+            Assert.That(card.Exits, Is.EqualTo(original.Rotate(1)));
+            Assert.That(screen.Map.GhostExits, Is.EqualTo(card.Exits));
+
+            UiTestUtils.Click(root.Q<Button>("rotate-left"));
+            Assert.That(card.Exits, Is.EqualTo(original));
+        }
+
+        [Test]
+        public void ClickOnMap_PlacesSelectedPassage()
+        {
+            var card = session.Hand.Passages[0];
+            var position = session.Map.GetValidPassagePositions(card.Exits).First();
+            screen.SelectCard(card.Id);
+
+            screen.Map.SimulateClick(position);
+
+            Assert.That(session.Map.IsOccupied(position), Is.True);
+            Assert.That(root.Q("passage-cards").childCount, Is.EqualTo(4));
+            Assert.That(screen.SelectedCardId, Is.Null);
+        }
+
+        [Test]
+        public void RightClickOnMap_RotatesInsteadOfPlacing()
+        {
+            var card = session.Hand.Passages[0];
+            var expected = card.Exits.Rotate(1);
+            screen.SelectCard(card.Id);
+
+            screen.Map.SimulateClick(new HexCoord(1, 0), 1);
+
+            Assert.That(card.Exits, Is.EqualTo(expected));
+            Assert.That(session.Map.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ClickWithoutSelection_ShowsHint()
+        {
+            var result = screen.ClickHex(new HexCoord(1, 0));
+            Assert.That(result.Error, Is.EqualTo(CommandError.CardNotFound));
+            Assert.That(screen.Status, Is.Not.Empty);
+        }
+
+        [Test]
+        public void InvalidPlacement_ShowsReason()
+        {
+            var card = session.Hand.Passages[0];
+            screen.SelectCard(card.Id);
+            var result = screen.ClickHex(new HexCoord(6, 0));
+            Assert.That(result.Success, Is.False);
+            Assert.That(screen.Status, Is.Not.Empty);
+            Assert.That(screen.SelectedCardId, Is.EqualTo(card.Id));
+        }
+
+        [Test]
+        public void TrapCard_HighlightsPlacedPassagesOnly()
+        {
+            var passage = session.Hand.Passages[0];
+            var position = session.Map.GetValidPassagePositions(passage.Exits).First();
+            screen.SelectCard(passage.Id);
+            screen.ClickHex(position);
+
+            var trap = session.Hand.Traps[0];
+            screen.SelectCard(trap.Id);
+            Assert.That(screen.Map.Highlights, Is.EquivalentTo(new[] { position }));
+
+            Assert.That(screen.ClickHex(position).Success, Is.True);
+            Assert.That(root.Q("trap-cards").childCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ReadyButton_PlaysWholeRound()
+        {
+            UiTestUtils.Click(root.Q<Button>("ready-button"));
+
+            Assert.That(screen.IsReplaying, Is.False);
+            Assert.That(screen.Map.PartyPosition, Is.Null);
+            var gameOver = root.Q("game-over");
+            if (session.Phase == GamePhase.GameOver)
+            {
+                Assert.That(gameOver.ClassListContains(GameScreen.HiddenClass), Is.False);
+                Assert.That(root.Q<Button>("ready-button").enabledSelf, Is.False);
+            }
+            else
+            {
+                Assert.That(gameOver.ClassListContains(GameScreen.HiddenClass), Is.True);
+                Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 2"));
+                Assert.That(root.Q("hero-cards").childCount, Is.EqualTo(session.Party.Members.Count));
+                Assert.That(root.Q("trap-cards").childCount, Is.EqualTo(session.Hand.Traps.Count));
+                Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.MaxHp));
+            }
+        }
+
+        [Test]
+        public void RestartButton_RaisesRestartRequested()
+        {
+            var raised = false;
+            screen.RestartRequested += () => raised = true;
+            UiTestUtils.Click(root.Q<Button>("restart-button"));
+            Assert.That(raised, Is.True);
+        }
+    }
+}

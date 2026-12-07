@@ -16,6 +16,7 @@
   - [x] Characters / Parties / Combat: классы, генерация героев и босса, уровни, бой
   - [x] Session / Events: фасад GameSession и журнал событий
   - [x] Написать тесты для Game
-- [ ] Написать Game.Unity
-  - [ ] Черновой UI
-  - [ ] Написать тесты для Game.Unity
+- [x] Написать Game.Unity
+  - [x] Черновой UI (UI Toolkit: карта гексов на Painter2D, рука, ХП-гекс, карточки героев, окно характеристик, проигрывание хода, экран поражения)
+  - [x] Сцена Assets/Scenes/Game.unity (UIDocument + GameBootstrap)
+  - [x] Написать тесты для Game.Unity (UTF EditMode)
