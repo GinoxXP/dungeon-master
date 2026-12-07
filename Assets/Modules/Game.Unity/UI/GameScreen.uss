@@ -262,3 +262,13 @@
 .overlay__text {
     margin-bottom: 16px;
 }
+
+.rules__panel {
+    max-width: 520px;
+    align-items: stretch;
+}
+
+.rules__item {
+    white-space: normal;
+    margin-bottom: 10px;
+}

@@ -46,6 +46,8 @@ namespace DungeonMaster.Game.Unity.UI
         private readonly VisualElement gameOverPanel;
         private readonly Label gameOverLabel;
         private readonly Button restartButton;
+        private readonly VisualElement rulesPanel;
+        private readonly Button rulesCloseButton;
         private readonly Dictionary<int, int> displayedHeroHp = new Dictionary<int, int>();
 
         private Party displayedParty;
@@ -56,7 +58,8 @@ namespace DungeonMaster.Game.Unity.UI
         private Queue<IGameEvent> pendingEvents;
         private IVisualElementScheduledItem scheduledStep;
 
-        public GameScreen(VisualElement root, GameSession session, float stepDelaySeconds)
+        /// <param name="showRules">Открыть панель правил (при запуске игры, но не при рестарте).</param>
+        public GameScreen(VisualElement root, GameSession session, float stepDelaySeconds, bool showRules = false)
         {
             this.root = root ?? throw new ArgumentNullException(nameof(root));
             Session = session ?? throw new ArgumentNullException(nameof(session));
@@ -78,6 +81,8 @@ namespace DungeonMaster.Game.Unity.UI
             gameOverPanel = Require<VisualElement>("game-over");
             gameOverLabel = Require<Label>("game-over-label");
             restartButton = Require<Button>("restart-button");
+            rulesPanel = Require<VisualElement>("rules");
+            rulesCloseButton = Require<Button>("rules-close");
 
             var mapContainer = Require<VisualElement>("map-container");
             mapContainer.Clear();
@@ -103,10 +108,12 @@ namespace DungeonMaster.Game.Unity.UI
             root.Query<Button>().ForEach(button => button.focusable = false);
             heroDetailsClose.clicked += HideHeroDetails;
             restartButton.clicked += OnRestartClicked;
+            rulesCloseButton.clicked += HideRules;
             Session.StateChanged += Refresh;
 
             heroDetails.AddToClassList(HiddenClass);
             gameOverPanel.AddToClassList(HiddenClass);
+            rulesPanel.EnableInClassList(HiddenClass, !showRules);
             SyncDisplayedState();
             Status = Describe(session.InitialEvents.LastOrDefault()) ?? string.Empty;
             Refresh();
@@ -146,6 +153,11 @@ namespace DungeonMaster.Game.Unity.UI
         public Character DetailsCharacter { get; private set; }
 
         public Hero DetailsHero => DetailsCharacter as Hero;
+
+        /// <summary>Открыта панель правил.</summary>
+        public bool IsRulesVisible => !rulesPanel.ClassListContains(HiddenClass);
+
+        public void HideRules() => rulesPanel.AddToClassList(HiddenClass);
 
         public void SelectCard(int cardId)
         {
@@ -204,6 +216,17 @@ namespace DungeonMaster.Game.Unity.UI
         /// </summary>
         public bool HandleKey(KeyCode key)
         {
+            if (IsRulesVisible)
+            {
+                // Пока открыты правила, Enter/Escape закрывают их, остальные горячие клавиши не действуют.
+                if (key == KeyCode.Return || key == KeyCode.KeypadEnter || key == KeyCode.Escape)
+                {
+                    HideRules();
+                }
+
+                return true;
+            }
+
             switch (key)
             {
                 case KeyCode.Space:
@@ -354,6 +377,7 @@ namespace DungeonMaster.Game.Unity.UI
             speedButton.clicked -= ToggleFastForward;
             heroDetailsClose.clicked -= HideHeroDetails;
             restartButton.clicked -= OnRestartClicked;
+            rulesCloseButton.clicked -= HideRules;
             Session.StateChanged -= Refresh;
         }
 

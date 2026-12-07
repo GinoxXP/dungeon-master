@@ -39,7 +39,7 @@ namespace DungeonMaster.Game.Unity
 
         private void OnEnable()
         {
-            StartNewGame();
+            StartNewGame(true);
         }
 
         private void OnDisable()
@@ -47,7 +47,10 @@ namespace DungeonMaster.Game.Unity
             DisposeScreen();
         }
 
-        public void StartNewGame()
+        /// <summary>Рестарт: новая партия без панели правил.</summary>
+        public void StartNewGame() => StartNewGame(false);
+
+        private void StartNewGame(bool showRules)
         {
             DisposeScreen();
             var root = GetComponent<UIDocument>().rootVisualElement;
@@ -58,7 +61,7 @@ namespace DungeonMaster.Game.Unity
 
             panel = root.panel;
             var random = seed == 0 ? new SeededRandom() : new SeededRandom(seed);
-            Screen = new GameScreen(root, new GameSession(random), stepDelay);
+            Screen = new GameScreen(root, new GameSession(random), stepDelay, showRules);
             Screen.RestartRequested += StartNewGame;
 
             if (board != null)
