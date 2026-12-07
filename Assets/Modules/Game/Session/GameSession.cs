@@ -21,7 +21,7 @@ namespace DungeonMaster.Game.Session
     /// </summary>
     public sealed class GameSession
     {
-        public const int BossStartLevel = 3;
+        public const int BossStartLevel = 5;
         public const int HeroStartLevel = 1;
 
         private readonly CardDealer dealer;

@@ -138,16 +138,16 @@ namespace DungeonMaster.Game.Tests.Cards
         }
 
         [Test]
-        public void Dealer_Initial_Gives7PassagesAnd3Traps()
+        public void Dealer_Initial_Gives7PassagesAnd4Traps()
         {
             var hand = new Hand();
             var dealer = new CardDealer(new SeededRandom(1));
 
             var dealt = dealer.DealInitial(hand);
 
-            Assert.That(dealt.Count, Is.EqualTo(10));
+            Assert.That(dealt.Count, Is.EqualTo(11));
             Assert.That(hand.Passages.Count, Is.EqualTo(7));
-            Assert.That(hand.Traps.Count, Is.EqualTo(3));
+            Assert.That(hand.Traps.Count, Is.EqualTo(4));
         }
 
         [Test]
@@ -160,7 +160,7 @@ namespace DungeonMaster.Game.Tests.Cards
             var dealt = dealer.DealRound(hand);
 
             Assert.That(dealt.OfType<PassageCard>().Count(), Is.EqualTo(0));
-            Assert.That(dealt.OfType<TrapCard>().Count(), Is.EqualTo(2));
+            Assert.That(dealt.OfType<TrapCard>().Count(), Is.EqualTo(1));
             Assert.That(hand.Passages.Count, Is.EqualTo(7));
             Assert.That(hand.Traps.Count, Is.EqualTo(5));
         }

@@ -10,7 +10,7 @@ namespace DungeonMaster.Game.Cards
     public sealed class CardDealer
     {
         public const int InitialPassages = 7;
-        public const int InitialTraps = 3;
+        public const int InitialTraps = 4;
         public const int RoundPassages = 3;
         public const int RoundTraps = 2;
 

@@ -21,9 +21,9 @@ namespace DungeonMaster.Game.Tests.Session
             Assert.That(session.Round, Is.EqualTo(1));
             Assert.That(session.Phase, Is.EqualTo(GamePhase.Building));
             Assert.That(session.Hand.Passages.Count, Is.EqualTo(7));
-            Assert.That(session.Hand.Traps.Count, Is.EqualTo(3));
+            Assert.That(session.Hand.Traps.Count, Is.EqualTo(4));
             Assert.That(session.Boss.Level, Is.EqualTo(GameSession.BossStartLevel));
-            Assert.That(session.Boss.MaxHp, Is.EqualTo(31));
+            Assert.That(session.Boss.MaxHp, Is.EqualTo(49));
             Assert.That(session.Party.Members.Count, Is.InRange(1, 4));
             Assert.That(session.Party.Members.All(h => h.Level == 1), Is.True);
             Assert.That(session.InitialEvents.Single(), Is.TypeOf<RoundStarted>());
@@ -92,7 +92,7 @@ namespace DungeonMaster.Game.Tests.Session
 
             var position = PlaceAnyPassage(session);
             Assert.That(session.PlaceTrap(trap.Id, position).Success, Is.True);
-            Assert.That(session.Hand.Traps.Count, Is.EqualTo(2));
+            Assert.That(session.Hand.Traps.Count, Is.EqualTo(3));
             Assert.That(session.Map.TryGetCell(position, out var cell) && cell.HasTrap, Is.True);
         }
 
@@ -122,7 +122,7 @@ namespace DungeonMaster.Game.Tests.Session
                 }
 
                 Assert.That(session.Round, Is.EqualTo(2));
-                Assert.That(session.Boss.Level, Is.EqualTo(4));
+                Assert.That(session.Boss.Level, Is.EqualTo(GameSession.BossStartLevel + 1));
                 Assert.That(session.Boss.CurrentHp, Is.EqualTo(session.Boss.MaxHp));
                 Assert.That(session.Party.Members.All(h => h.Level == 2), Is.True);
                 Assert.That(session.Hand.Traps.Count, Is.EqualTo(5));

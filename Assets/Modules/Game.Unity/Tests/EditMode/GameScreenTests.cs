@@ -41,7 +41,7 @@ namespace DungeonMaster.Game.Unity.Tests
             var passages = root.Q("passage-cards");
             var traps = root.Q("trap-cards");
             Assert.That(passages.childCount, Is.EqualTo(7));
-            Assert.That(traps.childCount, Is.EqualTo(3));
+            Assert.That(traps.childCount, Is.EqualTo(4));
             var bottom = root.Q("bottom-bar");
             Assert.That(bottom.IndexOf(root.Q("hp-bar-container")), Is.LessThan(bottom.IndexOf(passages)));
             Assert.That(bottom.IndexOf(passages), Is.LessThan(bottom.IndexOf(traps)));
@@ -50,7 +50,7 @@ namespace DungeonMaster.Game.Unity.Tests
         [Test]
         public void HpBar_ShowsBossHp()
         {
-            Assert.That(screen.HpBar.Text, Is.EqualTo("31/31"));
+            Assert.That(screen.HpBar.Text, Is.EqualTo($"{session.Boss.MaxHp}/{session.Boss.MaxHp}"));
             Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.CurrentHp));
         }
 
@@ -259,7 +259,7 @@ namespace DungeonMaster.Game.Unity.Tests
             Assert.That(screen.Map.Highlights, Is.EquivalentTo(new[] { position }));
 
             Assert.That(screen.ClickHex(position).Success, Is.True);
-            Assert.That(root.Q("trap-cards").childCount, Is.EqualTo(2));
+            Assert.That(root.Q("trap-cards").childCount, Is.EqualTo(3));
         }
 
         [Test]
@@ -342,10 +342,10 @@ namespace DungeonMaster.Game.Unity.Tests
             Assert.That(screen.IsReplaying, Is.True);
             Assert.That(screen.HpBar.Max, Is.EqualTo(startMax));
             Assert.That(screen.HpBar.Current, Is.EqualTo(startMax));
-            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 1").And.Contain("ур. 3"));
+            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 1").And.Contain("ур. 5"));
 
             screen.SkipReplay();
-            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 2").And.Contain("ур. 4"));
+            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 2").And.Contain("ур. 6"));
             Assert.That(screen.HpBar.Max, Is.EqualTo(session.Boss.MaxHp));
             Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.CurrentHp));
         }
