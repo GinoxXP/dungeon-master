@@ -1,6 +1,7 @@
 .screen {
     flex-grow: 1;
-    background-color: rgb(18, 16, 20);
+    /* Фон прозрачный: под HUD видна 3D-доска. */
+    background-color: rgba(0, 0, 0, 0);
     color: rgb(230, 222, 205);
     font-size: 14px;
 }
@@ -17,7 +18,7 @@
     bottom: 0;
 }
 
-.hex-map {
+.map-input {
     flex-grow: 1;
 }
 
@@ -176,6 +177,26 @@
     color: rgb(170, 160, 150);
     -unity-text-align: middle-center;
     margin-bottom: 2px;
+}
+
+.actions__main {
+    flex-direction: row;
+}
+
+.speed-button {
+    width: 48px;
+    height: 48px;
+    font-size: 16px;
+    -unity-font-style: bold;
+    background-color: rgb(52, 44, 40);
+    color: rgb(230, 222, 205);
+    border-color: rgb(110, 90, 65);
+}
+
+.speed-button--active {
+    background-color: rgb(180, 130, 40);
+    color: rgb(30, 20, 10);
+    border-color: rgb(250, 210, 110);
 }
 
 .ready-button {

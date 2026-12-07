@@ -35,6 +35,13 @@ namespace DungeonMaster.Game.Unity.Tests
                 Assert.That(document.panelSettings.themeStyleSheet, Is.Not.Null);
                 Assert.That(AssetDatabase.GetAssetPath(document.visualTreeAsset),
                     Is.EqualTo("Assets/Modules/Game.Unity/UI/GameScreen.uxml"));
+
+                Assert.That(bootstrap.Board, Is.Not.Null, "GameBootstrap.board not assigned");
+                Assert.That(bootstrap.Board.LitMaterial, Is.Not.Null, "BoardView lit material");
+                Assert.That(bootstrap.Board.OverlayMaterial, Is.Not.Null, "BoardView overlay material");
+                Assert.That(bootstrap.BoardCamera, Is.Not.Null, "GameBootstrap.boardCamera not assigned");
+                var camera = bootstrap.BoardCamera.GetComponent<UnityEngine.Camera>();
+                Assert.That(camera.orthographic, Is.False, "board camera must be perspective");
             }
             finally
             {

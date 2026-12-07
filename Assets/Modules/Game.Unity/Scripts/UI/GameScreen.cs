@@ -25,6 +25,8 @@ namespace DungeonMaster.Game.Unity.UI
         public const string HiddenClass = "hidden";
         public const string SelectedCardClass = "card--selected";
         public const string DeadHeroClass = "hero-card--dead";
+        public const string SpeedActiveClass = "speed-button--active";
+        public const float FastForwardMultiplier = 5f;
 
         private readonly VisualElement root;
         private readonly float stepDelaySeconds;
@@ -36,6 +38,7 @@ namespace DungeonMaster.Game.Unity.UI
         private readonly Button readyButton;
         private readonly Button rotateLeftButton;
         private readonly Button rotateRightButton;
+        private readonly Button speedButton;
         private readonly VisualElement heroDetails;
         private readonly Label heroDetailsTitle;
         private readonly VisualElement heroDetailsStats;
@@ -67,6 +70,7 @@ namespace DungeonMaster.Game.Unity.UI
             readyButton = Require<Button>("ready-button");
             rotateLeftButton = Require<Button>("rotate-left");
             rotateRightButton = Require<Button>("rotate-right");
+            speedButton = Require<Button>("speed-button");
             heroDetails = Require<VisualElement>("hero-details");
             heroDetailsTitle = Require<Label>("hero-details-title");
             heroDetailsStats = Require<VisualElement>("hero-details-stats");
@@ -77,8 +81,9 @@ namespace DungeonMaster.Game.Unity.UI
 
             var mapContainer = Require<VisualElement>("map-container");
             mapContainer.Clear();
-            Map = new HexMapElement { Map = session.Map };
-            mapContainer.Add(Map);
+            Map = new MapViewModel { Map = session.Map };
+            MapInput = new MapInputElement(Map);
+            mapContainer.Add(MapInput);
 
             var hpContainer = Require<VisualElement>("hp-bar-container");
             hpContainer.Clear();
@@ -93,6 +98,9 @@ namespace DungeonMaster.Game.Unity.UI
             readyButton.clicked += PressReady;
             rotateLeftButton.clicked += RotateLeft;
             rotateRightButton.clicked += RotateRight;
+            speedButton.clicked += ToggleFastForward;
+            // Пробел переключает ускорение: кнопки не должны забирать фокус и срабатывать от него.
+            root.Query<Button>().ForEach(button => button.focusable = false);
             heroDetailsClose.clicked += HideHeroDetails;
             restartButton.clicked += OnRestartClicked;
             Session.StateChanged += Refresh;
@@ -110,7 +118,16 @@ namespace DungeonMaster.Game.Unity.UI
 
         public GameSession Session { get; }
 
-        public HexMapElement Map { get; }
+        public MapViewModel Map { get; }
+
+        /// <summary>Прозрачный слой ввода над 3D-доской.</summary>
+        public MapInputElement MapInput { get; }
+
+        /// <summary>Проигрывание хода ускорено в <see cref="FastForwardMultiplier"/> раз.</summary>
+        public bool IsFastForward { get; private set; }
+
+        /// <summary>Текущая пауза между шагами проигрывания с учётом ускорения, сек.</summary>
+        public float CurrentStepDelay => IsFastForward ? stepDelaySeconds / FastForwardMultiplier : stepDelaySeconds;
 
         public HexHpBarElement HpBar { get; }
 
@@ -168,11 +185,30 @@ namespace DungeonMaster.Game.Unity.UI
             Refresh();
         }
 
-        /// <summary>Горячие клавиши: Q — поворот против часовой стрелки, E — по часовой. true — клавиша обработана.</summary>
+        /// <summary>Включить/выключить ускорение ×5; во время проигрывания действует сразу.</summary>
+        public void ToggleFastForward()
+        {
+            IsFastForward = !IsFastForward;
+            speedButton.EnableInClassList(SpeedActiveClass, IsFastForward);
+            if (scheduledStep != null)
+            {
+                scheduledStep.Pause();
+                scheduledStep = null;
+                ScheduleNextEvent();
+            }
+        }
+
+        /// <summary>
+        /// Горячие клавиши: Q — поворот против часовой стрелки, E — по часовой, пробел — ускорение ×5.
+        /// true — клавиша обработана.
+        /// </summary>
         public bool HandleKey(KeyCode key)
         {
             switch (key)
             {
+                case KeyCode.Space:
+                    ToggleFastForward();
+                    return true;
                 case KeyCode.Q:
                     RotateSelected(-1);
                     return true;
@@ -315,6 +351,7 @@ namespace DungeonMaster.Game.Unity.UI
             readyButton.clicked -= PressReady;
             rotateLeftButton.clicked -= RotateLeft;
             rotateRightButton.clicked -= RotateRight;
+            speedButton.clicked -= ToggleFastForward;
             heroDetailsClose.clicked -= HideHeroDetails;
             restartButton.clicked -= OnRestartClicked;
             Session.StateChanged -= Refresh;
@@ -339,7 +376,7 @@ namespace DungeonMaster.Game.Unity.UI
                 });
                 element.RegisterCallback<WheelEvent>(evt =>
                 {
-                    var steps = HexMapElement.WheelSteps(evt.delta.y);
+                    var steps = MapViewModel.WheelSteps(evt.delta.y);
                     if (steps != 0)
                     {
                         RotateCard(id, steps);
@@ -422,6 +459,11 @@ namespace DungeonMaster.Game.Unity.UI
 
         private void RefreshHighlights()
         {
+            Map.SetSpawnCandidates(!IsReplaying && Session.Phase == GamePhase.Building
+                ? Session.Map.GetFarthestCells()
+                : null);
+            Map.Notify();
+
             var selected = !IsReplaying && SelectedCardId.HasValue ? Session.Hand.Find(SelectedCardId.Value) : null;
             if (selected is PassageCard passage)
             {
@@ -450,7 +492,7 @@ namespace DungeonMaster.Game.Unity.UI
             }
 
             var next = pendingEvents.Peek();
-            var delay = next is PartyMoved ? stepDelaySeconds : stepDelaySeconds * 2.5f;
+            var delay = next is PartyMoved ? CurrentStepDelay : CurrentStepDelay * 2.5f;
             scheduledStep = root.schedule.Execute(() =>
             {
                 PlayNextEvent();

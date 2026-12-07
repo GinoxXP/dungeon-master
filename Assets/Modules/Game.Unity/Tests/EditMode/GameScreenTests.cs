@@ -90,7 +90,7 @@ namespace DungeonMaster.Game.Unity.Tests
             Assert.That(details.ClassListContains(GameScreen.HiddenClass), Is.False);
             Assert.That(screen.DetailsCharacter, Is.SameAs(boss));
             Assert.That(screen.DetailsHero, Is.Null);
-            Assert.That(root.Q<Label>("hero-details-title").text, Does.Contain(boss.Name).And.Contain("ур. 3"));
+            Assert.That(root.Q<Label>("hero-details-title").text, Does.Contain(boss.Name).And.Contain($"ур. {boss.Level}"));
             var stats = root.Q("hero-details-stats").Query<Label>().ToList().Select(l => l.text).ToList();
             Assert.That(stats.Count, Is.EqualTo(4 + 6));
             Assert.That(stats[0], Is.EqualTo($"ХП: {boss.CurrentHp}/{boss.MaxHp}"));
@@ -357,6 +357,86 @@ namespace DungeonMaster.Game.Unity.Tests
             screen.RestartRequested += () => raised = true;
             UiTestUtils.Click(root.Q<Button>("restart-button"));
             Assert.That(raised, Is.True);
+        }
+
+        [Test]
+        public void SpawnCandidates_AreFarthestCellsWhileBuilding()
+        {
+            Assert.That(screen.Map.SpawnCandidates, Is.EquivalentTo(session.Map.GetFarthestCells()));
+
+            var card = session.Hand.Passages[0];
+            var position = session.Map.GetValidPassagePositions(card.Exits).First();
+            screen.SelectCard(card.Id);
+            screen.ClickHex(position);
+
+            Assert.That(screen.Map.SpawnCandidates, Is.EquivalentTo(session.Map.GetFarthestCells()));
+            Assert.That(screen.Map.SpawnCandidates, Does.Contain(position));
+        }
+
+        [Test]
+        public void SpawnCandidates_HiddenDuringReplay()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+
+            screen.PressReady();
+
+            Assert.That(screen.IsReplaying, Is.True);
+            Assert.That(screen.Map.SpawnCandidates, Is.Empty);
+            screen.SkipReplay();
+            if (session.Phase == GamePhase.Building)
+            {
+                Assert.That(screen.Map.SpawnCandidates, Is.EquivalentTo(session.Map.GetFarthestCells()));
+            }
+        }
+
+        [Test]
+        public void SpeedButton_TogglesFastForward()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 1f);
+            var button = root.Q<Button>("speed-button");
+            Assert.That(screen.IsFastForward, Is.False);
+            Assert.That(screen.CurrentStepDelay, Is.EqualTo(1f));
+
+            UiTestUtils.Click(button);
+
+            Assert.That(screen.IsFastForward, Is.True);
+            Assert.That(button.ClassListContains(GameScreen.SpeedActiveClass), Is.True);
+            Assert.That(screen.CurrentStepDelay, Is.EqualTo(1f / GameScreen.FastForwardMultiplier));
+
+            UiTestUtils.Click(button);
+
+            Assert.That(screen.IsFastForward, Is.False);
+            Assert.That(button.ClassListContains(GameScreen.SpeedActiveClass), Is.False);
+        }
+
+        [Test]
+        public void Space_TogglesFastForwardAndDoesNotPressReady()
+        {
+            Assert.That(screen.HandleKey(UnityEngine.KeyCode.Space), Is.True);
+            Assert.That(screen.IsFastForward, Is.True);
+            Assert.That(session.Round, Is.EqualTo(1));
+            Assert.That(root.Query<Button>().ToList().All(b => !b.focusable), Is.True);
+
+            screen.HandleKey(UnityEngine.KeyCode.Space);
+            Assert.That(screen.IsFastForward, Is.False);
+        }
+
+        [Test]
+        public void FastForward_TogglesDuringReplay()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+            screen.PressReady();
+            Assert.That(screen.IsReplaying, Is.True);
+
+            screen.ToggleFastForward();
+
+            Assert.That(screen.IsReplaying, Is.True);
+            Assert.That(screen.CurrentStepDelay, Is.EqualTo(2f));
+            screen.SkipReplay();
+            Assert.That(screen.IsReplaying, Is.False);
         }
     }
 }
