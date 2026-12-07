@@ -47,7 +47,6 @@ namespace DungeonMaster.Balance
                     PartySizeWeights = party,
                     TrapDiceMultiplier = multiplier,
                     TrapDiceLevelStep = step,
-                    SingleUseTraps = true,
                     HalfDamageOnSave = half,
                 };
                 var none = Simulate(settings, games, false);

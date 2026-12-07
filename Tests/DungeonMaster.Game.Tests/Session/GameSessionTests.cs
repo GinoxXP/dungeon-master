@@ -134,12 +134,12 @@ namespace DungeonMaster.Game.Tests.Session
         }
 
         [Test]
-        public void Traps_TriggerOnEntry_AndAreSpentAfterUse()
+        public void SingleUseTraps_TriggerOnEntry_AndAreSpentAfterUse()
         {
             var triggeredSomewhere = false;
             for (var seed = 0; seed < 30; seed++)
             {
-                var session = new GameSession(new SeededRandom(seed));
+                var session = new GameSession(new SeededRandom(seed), null, new Rules.BalanceSettings { SingleUseTraps = true });
                 BuildDungeonWithTraps(session);
                 var armed = new HashSet<HexCoord>(session.Map.Cells.Where(c => c.HasTrap).Select(c => c.Coord));
 
@@ -167,6 +167,39 @@ namespace DungeonMaster.Game.Tests.Session
             }
 
             Assert.That(triggeredSomewhere, Is.True);
+        }
+
+        [Test]
+        public void DefaultTraps_AreReusable_TriggerOnEveryEntryAndNextRound()
+        {
+            var triggeredTwice = false;
+            for (var seed = 0; seed < 30; seed++)
+            {
+                var session = new GameSession(new SeededRandom(seed));
+                BuildDungeonWithTraps(session);
+                var armed = new HashSet<HexCoord>(session.Map.Cells.Where(c => c.HasTrap).Select(c => c.Coord));
+                Assert.That(armed, Is.Not.Empty, $"seed {seed}");
+
+                for (var round = 0; round < 2 && session.Phase == GamePhase.Building; round++)
+                {
+                    var log = session.Ready();
+                    Assert.That(log.OfType<TrapSpent>(), Is.Empty, $"seed {seed}");
+                    var entries = 0;
+                    for (var i = 0; i < log.Count; i++)
+                    {
+                        if (log[i] is PartyMoved moved && armed.Contains(moved.To))
+                        {
+                            Assert.That(log[i + 1], Is.TypeOf<TrapTriggered>(), $"seed {seed}, round {round}");
+                            entries++;
+                        }
+                    }
+
+                    triggeredTwice |= entries >= 2 || (round == 1 && entries >= 1);
+                    Assert.That(session.Map.Cells.Where(c => c.HasTrap).Select(c => c.Coord), Is.EquivalentTo(armed));
+                }
+            }
+
+            Assert.That(triggeredTwice, Is.True, "a trap never fired more than once");
         }
 
         [Test]

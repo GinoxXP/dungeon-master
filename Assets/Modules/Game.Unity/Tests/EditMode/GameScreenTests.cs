@@ -265,9 +265,26 @@ namespace DungeonMaster.Game.Unity.Tests
         }
 
         [Test]
+        public void ReusableTraps_StayOnMapAfterRound()
+        {
+            var passage = session.Hand.Passages[0];
+            var position = session.Map.GetValidPassagePositions(passage.Exits).First();
+            screen.SelectCard(passage.Id);
+            screen.ClickHex(position);
+            screen.SelectCard(session.Hand.Traps[0].Id);
+            screen.ClickHex(position);
+
+            screen.PressReady();
+
+            Assert.That(session.Map.TryGetCell(position, out var cell) && cell.HasTrap, Is.True);
+        }
+
+        [Test]
         public void StepByStepReplay_RemovesSpentTrapsWhenTheyFire()
         {
             screen.Dispose();
+            session = new GameSession(new SeededRandom(1), CharacterClass.Fighter,
+                new DungeonMaster.Game.Rules.BalanceSettings { SingleUseTraps = true });
             screen = new GameScreen(root, session, 10f);
             var passage = session.Hand.Passages[0];
             var position = session.Map.GetValidPassagePositions(passage.Exits).First();

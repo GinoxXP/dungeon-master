@@ -39,8 +39,8 @@ namespace DungeonMaster.Game.Rules
         /// </summary>
         public int TrapDiceLevelStep { get; set; } = 2;
 
-        /// <summary>Ловушка разряжается после срабатывания и исчезает с карты.</summary>
-        public bool SingleUseTraps { get; set; } = true;
+        /// <summary>Ловушка разряжается после срабатывания и исчезает с карты. По умолчанию ловушки многоразовые.</summary>
+        public bool SingleUseTraps { get; set; }
 
         /// <summary>DC ловушки растёт вместе с бонусом мастерства героя: DC + (бонус − 2).</summary>
         public bool TrapDcScalesWithLevel { get; set; }
