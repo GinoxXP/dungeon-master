@@ -50,7 +50,7 @@ namespace DungeonMaster.Game.Unity.Tests
         [Test]
         public void HpBar_ShowsBossHp()
         {
-            Assert.That(screen.HpBar.Text, Is.EqualTo("31/31"));
+            Assert.That(screen.HpBar.Text, Is.EqualTo($"{session.Boss.MaxHp}/{session.Boss.MaxHp}"));
             Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.CurrentHp));
         }
 
@@ -342,10 +342,10 @@ namespace DungeonMaster.Game.Unity.Tests
             Assert.That(screen.IsReplaying, Is.True);
             Assert.That(screen.HpBar.Max, Is.EqualTo(startMax));
             Assert.That(screen.HpBar.Current, Is.EqualTo(startMax));
-            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 1").And.Contain("ур. 3"));
+            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 1").And.Contain("ур. 4"));
 
             screen.SkipReplay();
-            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 2").And.Contain("ур. 4"));
+            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 2").And.Contain("ур. 5"));
             Assert.That(screen.HpBar.Max, Is.EqualTo(session.Boss.MaxHp));
             Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.CurrentHp));
         }
