@@ -257,7 +257,7 @@ namespace DungeonMaster.Game.Session
             if (Boss.Level < AbilityMath.MaxLevel)
             {
                 Boss.LevelUp();
-                log.Add(new BossLeveledUp(Boss.Level));
+                log.Add(new BossLeveledUp(Boss.Level, Boss.MaxHp));
             }
 
             var dealt = dealer.DealRound(Hand);

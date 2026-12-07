@@ -328,6 +328,29 @@ namespace DungeonMaster.Game.Unity.Tests
         }
 
         [Test]
+        public void HpBar_DuringReplay_KeepsPreRoundMaxUntilBossLevelsUp()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+            var startMax = session.Boss.MaxHp;
+
+            screen.PressReady();
+            Assume.That(session.Phase, Is.EqualTo(GamePhase.Building), "seed 1: boss must survive round 1");
+            Assume.That(session.Boss.MaxHp, Is.GreaterThan(startMax));
+
+            // Логика уже подняла уровень босса, но визуализация ещё не проиграла BossLeveledUp.
+            Assert.That(screen.IsReplaying, Is.True);
+            Assert.That(screen.HpBar.Max, Is.EqualTo(startMax));
+            Assert.That(screen.HpBar.Current, Is.EqualTo(startMax));
+            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 1").And.Contain("ур. 3"));
+
+            screen.SkipReplay();
+            Assert.That(root.Q<Label>("round-label").text, Does.Contain("Раунд 2").And.Contain("ур. 4"));
+            Assert.That(screen.HpBar.Max, Is.EqualTo(session.Boss.MaxHp));
+            Assert.That(screen.HpBar.Current, Is.EqualTo(session.Boss.CurrentHp));
+        }
+
+        [Test]
         public void RestartButton_RaisesRestartRequested()
         {
             var raised = false;

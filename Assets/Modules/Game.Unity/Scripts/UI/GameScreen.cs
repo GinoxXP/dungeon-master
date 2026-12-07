@@ -47,6 +47,9 @@ namespace DungeonMaster.Game.Unity.UI
 
         private Party displayedParty;
         private int displayedBossHp;
+        private int displayedBossMaxHp;
+        private int displayedBossLevel;
+        private int displayedRound;
         private Queue<IGameEvent> pendingEvents;
         private IVisualElementScheduledItem scheduledStep;
 
@@ -264,9 +267,10 @@ namespace DungeonMaster.Game.Unity.UI
         {
             DetailsCharacter = character;
             var hp = character is Hero hero ? HeroHp(hero) : DisplayedBossHp;
+            var maxHp = character is Boss && IsReplaying ? displayedBossMaxHp : character.MaxHp;
             heroDetailsTitle.text = $"{character.Name} — {GameTexts.ClassName(character.Class)}, ур. {character.Level}";
             heroDetailsStats.Clear();
-            AddStat($"ХП: {hp}/{character.MaxHp}");
+            AddStat($"ХП: {hp}/{maxHp}");
             AddStat($"КД: {character.ArmorClass}   Скорость: {character.Speed}");
             AddStat($"Атака: {GameTexts.Signed(character.AttackModifier)}   Урон: {character.Damage}");
             AddStat($"Бонус мастерства: {GameTexts.Signed(character.ProficiencyBonus)}");
@@ -289,8 +293,10 @@ namespace DungeonMaster.Game.Unity.UI
 
         public void Refresh()
         {
-            roundLabel.text = GameTexts.Round(Session.Round, Session.Boss.Level);
-            HpBar.SetValue(DisplayedBossHp, Session.Boss.MaxHp);
+            roundLabel.text = IsReplaying
+                ? GameTexts.Round(displayedRound, displayedBossLevel)
+                : GameTexts.Round(Session.Round, Session.Boss.Level);
+            HpBar.SetValue(DisplayedBossHp, IsReplaying ? displayedBossMaxHp : Session.Boss.MaxHp);
             Map.PartyPosition = IsReplaying ? Map.PartyPosition : null;
             readyButton.SetEnabled(!IsReplaying && Session.Phase == GamePhase.Building);
             RefreshHand();
@@ -505,6 +511,21 @@ namespace DungeonMaster.Game.Unity.UI
                     }
 
                     break;
+                case BattleEnded ended:
+                    if (ended.BossWon)
+                    {
+                        displayedBossHp = displayedBossMaxHp;
+                    }
+
+                    break;
+                case BossLeveledUp leveled:
+                    displayedBossHp = Math.Max(0, displayedBossHp + leveled.MaxHp - displayedBossMaxHp);
+                    displayedBossMaxHp = leveled.MaxHp;
+                    displayedBossLevel = leveled.NewLevel;
+                    break;
+                case RoundStarted started:
+                    displayedRound = started.Round;
+                    break;
                 case GameOver over:
                     gameOverLabel.text = GameTexts.Describe(over);
                     gameOverPanel.RemoveFromClassList(HiddenClass);
@@ -531,6 +552,9 @@ namespace DungeonMaster.Game.Unity.UI
         {
             displayedParty = Session.Party;
             displayedBossHp = Session.Boss.CurrentHp;
+            displayedBossMaxHp = Session.Boss.MaxHp;
+            displayedBossLevel = Session.Boss.Level;
+            displayedRound = Session.Round;
             displayedHeroHp.Clear();
             foreach (var hero in displayedParty.Members)
             {
