@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace DungeonMaster.Game.Tests.Session
 {
     /// <summary>
-    /// Страхует целевой баланс (docs/BALANCE.md): без ловушек босс проигрывает первый раунд,
+    /// Страхует подобранный профиль <see cref="Rules.BalanceSettings.Tuned"/> (docs/BALANCE.md): без ловушек босс проигрывает первый раунд,
     /// с ловушками на маршруте — обычно выигрывает. Подробный отчёт: Tests/DungeonMaster.Balance.
     /// </summary>
     [Category("Balance")]
@@ -34,7 +34,7 @@ namespace DungeonMaster.Game.Tests.Session
             var wins = 0;
             for (var seed = 0; seed < Games; seed++)
             {
-                var session = new GameSession(new SeededRandom(seed));
+                var session = new GameSession(new SeededRandom(seed), null, Rules.BalanceSettings.Tuned());
                 Build(session, placeTraps);
                 session.Ready();
                 if (session.Phase == GamePhase.Building)

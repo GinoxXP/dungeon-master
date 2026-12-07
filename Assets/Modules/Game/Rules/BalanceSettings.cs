@@ -5,11 +5,12 @@ namespace DungeonMaster.Game.Rules
 {
     /// <summary>
     /// Настраиваемые параметры баланса — то, что диздок не фиксирует.
-    /// Значения по умолчанию подобраны симулятором (Tests/DungeonMaster.Balance), см. docs/BALANCE.md.
+    /// Значения по умолчанию — буквальные правила диздока (балансировка выключена).
+    /// Подобранный симулятором профиль — <see cref="Tuned"/>, см. docs/BALANCE.md.
     /// </summary>
     public sealed class BalanceSettings
     {
-        private int[] partySizeWeights = { 5, 20, 35, 40 };
+        private int[] partySizeWeights = { 25, 25, 25, 25 };
 
         /// <summary>Веса размеров отряда 1..4 героя.</summary>
         public IReadOnlyList<int> PartySizeWeights
@@ -31,13 +32,13 @@ namespace DungeonMaster.Game.Rules
         }
 
         /// <summary>Во сколько раз умножается число костей урона ловушки (1d4 при ×2 → 2d4).</summary>
-        public int TrapDiceMultiplier { get; set; } = 4;
+        public int TrapDiceMultiplier { get; set; } = 1;
 
         /// <summary>
         /// Рост урона ловушки с уровнем героя: число костей × (1 + (уровень − 1) / шаг).
         /// 0 — урон не растёт.
         /// </summary>
-        public int TrapDiceLevelStep { get; set; } = 2;
+        public int TrapDiceLevelStep { get; set; }
 
         /// <summary>Ловушка разряжается после срабатывания и исчезает с карты. По умолчанию ловушки многоразовые.</summary>
         public bool SingleUseTraps { get; set; }
@@ -46,24 +47,33 @@ namespace DungeonMaster.Game.Rules
         public bool TrapDcScalesWithLevel { get; set; }
 
         /// <summary>При успешном спасброске герой получает половину урона (как в ДнД), иначе — ноль.</summary>
-        public bool HalfDamageOnSave { get; set; } = true;
+        public bool HalfDamageOnSave { get; set; }
 
         /// <summary>Сколько атак босс делает за раунд боя.</summary>
         public int BossAttacksPerRound { get; set; } = 1;
 
         /// <summary>
-        /// Буквальное прочтение диздока без доработок баланса: равновероятный размер отряда,
-        /// урон ловушек как в таблице, ловушки многоразовые, успешный спасбросок — без урона.
+        /// Буквальное прочтение диздока без доработок баланса (то же, что значения по умолчанию):
+        /// равновероятный размер отряда, урон ловушек как в таблице, ловушки многоразовые, успешный спасбросок — без урона.
         /// </summary>
         public static BalanceSettings DesignDocLiteral()
         {
+            return new BalanceSettings();
+        }
+
+        /// <summary>
+        /// Профиль, подобранный симулятором (выключен): одиночки редки, урон ловушек ×4 и растёт с уровнем,
+        /// половина урона при успешном спасброске, ловушки одноразовые.
+        /// </summary>
+        public static BalanceSettings Tuned()
+        {
             return new BalanceSettings
             {
-                PartySizeWeights = new[] { 25, 25, 25, 25 },
-                TrapDiceMultiplier = 1,
-                TrapDiceLevelStep = 0,
-                SingleUseTraps = false,
-                HalfDamageOnSave = false,
+                PartySizeWeights = new[] { 5, 20, 35, 40 },
+                TrapDiceMultiplier = 4,
+                TrapDiceLevelStep = 2,
+                SingleUseTraps = true,
+                HalfDamageOnSave = true,
                 TrapDcScalesWithLevel = false,
                 BossAttacksPerRound = 1,
             };

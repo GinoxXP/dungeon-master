@@ -58,12 +58,36 @@ namespace DungeonMaster.Game.Tests.Traps
         }
 
         [Test]
-        public void Defaults_AreTunedBalance()
+        public void Defaults_AreDesignDocLiteral()
         {
             var settings = new BalanceSettings();
+            Assert.That(settings.TrapDiceMultiplier, Is.EqualTo(1));
+            Assert.That(settings.TrapDiceLevelStep, Is.EqualTo(0));
+            Assert.That(settings.SingleUseTraps, Is.False);
+            Assert.That(settings.HalfDamageOnSave, Is.False);
+            Assert.That(settings.TrapDcScalesWithLevel, Is.False);
+            Assert.That(settings.BossAttacksPerRound, Is.EqualTo(1));
+            Assert.That(settings.PartySizeWeights, Is.EqualTo(new[] { 25, 25, 25, 25 }));
+        }
+
+        [Test]
+        public void DefaultTrapDamage_MatchesDesignDocTable()
+        {
+            var settings = new BalanceSettings();
+            foreach (var definition in TrapCatalog.All)
+            {
+                Assert.That(TrapResolver.EffectiveDamage(definition, settings, 10).ToString(),
+                    Is.EqualTo(definition.Damage.ToString()), definition.DisplayName);
+            }
+        }
+
+        [Test]
+        public void TunedPreset_KeepsSimulatorProfile()
+        {
+            var settings = BalanceSettings.Tuned();
             Assert.That(settings.TrapDiceMultiplier, Is.EqualTo(4));
             Assert.That(settings.TrapDiceLevelStep, Is.EqualTo(2));
-            Assert.That(settings.SingleUseTraps, Is.False);
+            Assert.That(settings.SingleUseTraps, Is.True);
             Assert.That(settings.HalfDamageOnSave, Is.True);
             Assert.That(settings.PartySizeWeights, Is.EqualTo(new[] { 5, 20, 35, 40 }));
         }
