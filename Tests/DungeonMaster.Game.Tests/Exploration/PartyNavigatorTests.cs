@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using DungeonMaster.Core.Hex;
 using DungeonMaster.Core.Random;
 using DungeonMaster.Game.Dungeon;
@@ -64,55 +65,72 @@ namespace DungeonMaster.Game.Tests.Exploration
         }
 
         [Test]
-        public void DefaultWrongTurnChance_IsHalf()
+        public void Junction_PicksRandomExitRoughlyEvenly()
         {
-            Assert.That(PartyNavigator.DefaultWrongTurnChance, Is.EqualTo(0.5));
-        }
-
-        [Test]
-        public void DefaultChance_WrongTurnRoughlyHalfTheTimeAtJunction()
-        {
-            var random = new SeededRandom(42);
-            var navigator = new PartyNavigator(random);
+            var navigator = new PartyNavigator(new SeededRandom(42));
             var map = BuildJunction();
             const int runs = 2000;
-            var wrong = 0;
+            var branch = 0;
             for (var i = 0; i < runs; i++)
             {
                 var route = navigator.PlanRoute(map, P4);
+                Assert.That(route.Cells[3], Is.EqualTo(Branch).Or.EqualTo(P1));
                 if (route.Cells[3] == Branch)
                 {
-                    wrong++;
+                    branch++;
                 }
             }
 
-            Assert.That((double)wrong / runs, Is.InRange(0.45, 0.55));
+            // На перекрёстке (2,0) два выхода кроме входа (3,0): к логову и в тупик — по 50%.
+            Assert.That((double)branch / runs, Is.InRange(0.45, 0.55));
         }
 
         [Test]
-        public void ZeroWrongTurnChance_AlwaysTakesShortestPathAtJunction()
+        public void Junction_EitherChoice_NeverReturnsTheWayItCame_UnlessDeadEnd()
         {
             var map = BuildJunction();
-            var navigator = new PartyNavigator(new ScriptedRandom(doubles: new double[] { 0.0, 0.0, 0.0 }), wrongTurnChance: 0.0);
+            var visitedBranch = false;
+            foreach (var choice in new[] { 0, 1 })
+            {
+                var route = new PartyNavigator(new ScriptedRandom(new[] { choice })).PlanRoute(map, P4);
 
-            var route = navigator.PlanRoute(map, P4);
+                Assert.That(route.ReachedLair, Is.True, $"choice {choice}");
+                Assert.That(route.Cells[1], Is.EqualTo(P3));
+                Assert.That(route.Cells[2], Is.EqualTo(P2));
+                AssertNoBacktrackExceptDeadEnds(map, route);
+                visitedBranch |= route.Cells.Contains(Branch);
+            }
 
-            Assert.That(route.Cells, Is.EqualTo(new[] { P4, P3, P2, P1, HexCoord.Zero }));
-            Assert.That(route.ReachedLair, Is.True);
+            Assert.That(visitedBranch, Is.True, "one of the choices must lead into the dead end");
         }
 
         [Test]
-        public void WrongTurn_EntersDeadEnd_TurnsBackAndStillReachesLair()
+        public void DeadEnd_TurnsBackAndStillReachesLair()
         {
             var map = BuildJunction();
-            // Первый бросок на перекрёстке (2,0) - 0.0 (ошибка), второй - 0.99 (верно).
-            var navigator = new PartyNavigator(new ScriptedRandom(doubles: new[] { 0.0, 0.99 }), wrongTurnChance: 0.5);
+            var navigator = new PartyNavigator(new SeededRandom(1));
+            for (var i = 0; i < 200; i++)
+            {
+                var route = navigator.PlanRoute(map, P4);
+                Assert.That(route.ReachedLair, Is.True);
+                var index = route.Cells.ToList().IndexOf(Branch);
+                if (index >= 0)
+                {
+                    Assert.That(route.Cells[index + 1], Is.EqualTo(P2));
+                }
+            }
+        }
 
-            var route = navigator.PlanRoute(map, P4);
-
-            Assert.That(route.Cells, Is.EqualTo(new[] { P4, P3, P2, Branch, P2, P1, HexCoord.Zero }));
-            Assert.That(route.ReachedLair, Is.True);
-            Assert.That(route.StepCount, Is.EqualTo(6));
+        private static void AssertNoBacktrackExceptDeadEnds(DungeonMap map, PartyRoute route)
+        {
+            for (var i = 1; i < route.Cells.Count - 1; i++)
+            {
+                if (route.Cells[i + 1] == route.Cells[i - 1])
+                {
+                    Assert.That(map.GetConnectedNeighbors(route.Cells[i]).Count(), Is.EqualTo(1),
+                        $"turned back at {route.Cells[i]} which is not a dead end");
+                }
+            }
         }
 
         [Test]
@@ -180,6 +198,8 @@ namespace DungeonMaster.Game.Tests.Exploration
                     Assert.That(direction.HasValue, Is.True, $"seed {seed}, step {i}: not adjacent");
                     Assert.That(map.IsConnected(route.Cells[i - 1], direction.Value), Is.True, $"seed {seed}, step {i}: not connected");
                 }
+
+                AssertNoBacktrackExceptDeadEnds(map, route);
 
                 // Все клетки достижимы из логова, а лимит шагов велик - маршрут обязан дойти.
                 Assert.That(route.ReachedLair, Is.True, $"seed {seed}");
