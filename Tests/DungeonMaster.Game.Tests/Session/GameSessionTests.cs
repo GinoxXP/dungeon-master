@@ -170,6 +170,25 @@ namespace DungeonMaster.Game.Tests.Session
         }
 
         [Test]
+        public void BossLeveledUp_ReportsNewMaxHp()
+        {
+            for (var seed = 0; seed < 20; seed++)
+            {
+                var session = new GameSession(new SeededRandom(seed));
+                var log = session.Ready();
+                var leveled = log.OfType<BossLeveledUp>().SingleOrDefault();
+                if (leveled != null)
+                {
+                    Assert.That(leveled.NewLevel, Is.EqualTo(session.Boss.Level));
+                    Assert.That(leveled.MaxHp, Is.EqualTo(session.Boss.MaxHp));
+                    return;
+                }
+            }
+
+            Assert.Fail("Boss never leveled up in 20 seeds.");
+        }
+
+        [Test]
         public void DefaultTraps_AreReusable_TriggerOnEveryEntryAndNextRound()
         {
             var triggeredTwice = false;

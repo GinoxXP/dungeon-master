@@ -158,12 +158,16 @@ namespace DungeonMaster.Game.Events
 
     public sealed class BossLeveledUp : IGameEvent
     {
-        public BossLeveledUp(int newLevel)
+        public BossLeveledUp(int newLevel, int maxHp)
         {
             NewLevel = newLevel;
+            MaxHp = maxHp;
         }
 
         public int NewLevel { get; }
+
+        /// <summary>Максимум ХП босса на новом уровне.</summary>
+        public int MaxHp { get; }
     }
 
     public sealed class GameOver : IGameEvent
