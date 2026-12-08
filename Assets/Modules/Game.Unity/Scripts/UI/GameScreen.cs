@@ -113,6 +113,7 @@ namespace DungeonMaster.Game.Unity.UI
             Map.HexClicked += OnHexClicked;
             Map.RotateRequested += RotateSelected;
             Map.BossDamaged += OnBossDamaged;
+            Map.HeroDamaged += OnHeroDamaged;
             root.focusable = true;
             root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             readyButton.clicked += PressReady;
@@ -416,6 +417,7 @@ namespace DungeonMaster.Game.Unity.UI
             Map.HexClicked -= OnHexClicked;
             Map.RotateRequested -= RotateSelected;
             Map.BossDamaged -= OnBossDamaged;
+            Map.HeroDamaged -= OnHeroDamaged;
             Popups.ClearPopups();
             HpBar.UnregisterCallback<ClickEvent>(OnHpBarClicked);
             root.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
@@ -722,6 +724,7 @@ namespace DungeonMaster.Game.Unity.UI
         private void DamageHero(Hero hero, int damage)
         {
             displayedHeroHp[hero.Id] = Math.Max(0, HeroHp(hero) - damage);
+            Map.DamageHero(hero.Id, damage);
         }
 
         private int HeroHp(Hero hero)
@@ -755,6 +758,14 @@ namespace DungeonMaster.Game.Unity.UI
             if (scheduledStep != null)
             {
                 Popups.Spawn(damage);
+            }
+        }
+
+        private void OnHeroDamaged(int heroId, int damage)
+        {
+            if (scheduledStep != null)
+            {
+                Popups.Spawn(damage, heroId);
             }
         }
 

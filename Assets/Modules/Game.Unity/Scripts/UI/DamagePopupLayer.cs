@@ -6,12 +6,13 @@ using UnityEngine.UIElements;
 namespace DungeonMaster.Game.Unity.UI
 {
     /// <summary>
-    /// Слой всплывающих чисел урона (в духе Genshin Impact): число «выпрыгивает» над пешкой босса,
+    /// Слой всплывающих чисел урона (в духе Genshin Impact): число «выпрыгивает» над пешкой босса или героя,
     /// разлетается в сторону, поднимается и гаснет. Анимация — на планировщике UI Toolkit, без DOTween.
     /// </summary>
     public sealed class DamagePopupLayer : VisualElement
     {
         public const string PopupClass = "damage-popup";
+        public const string HeroPopupClass = "damage-popup--hero";
         public const float Duration = 0.9f;
 
         private const float PeakScale = 1.6f;
@@ -33,23 +34,27 @@ namespace DungeonMaster.Game.Unity.UI
             pickingMode = PickingMode.Ignore;
         }
 
-        /// <summary>Точка панели, над которой вылетают числа (голова босса); null — центр слоя.</summary>
-        public Func<Vector2?> Anchor { get; set; }
+        /// <summary>
+        /// Точка панели над головой пешки: аргумент — id героя или null для босса. Результат null — центр слоя.
+        /// </summary>
+        public Func<int?, Vector2?> Anchor { get; set; }
 
         /// <summary>Числа, которые сейчас на экране.</summary>
         public int ActiveCount => popups.Count;
 
-        /// <summary>Выбросить число урона.</summary>
-        public Label Spawn(int damage)
+        /// <summary>Выбросить число урона над пешкой: <paramref name="heroId"/> — герой, null — босс.</summary>
+        public Label Spawn(int damage, int? heroId = null)
         {
             var label = new Label(damage.ToString()) { pickingMode = PickingMode.Ignore };
             label.AddToClassList(PopupClass);
+            label.EnableInClassList(HeroPopupClass, heroId.HasValue);
             // Числа разлетаются поочерёдно влево и вправо, чтобы удары подряд не слипались.
             nextSide = -nextSide;
             var side = nextSide;
             var popup = new Popup
             {
                 Label = label,
+                HeroId = heroId,
                 Scatter = new Vector2(side * (0.4f + 0.6f * (float)random.NextDouble()) * ScatterPixels,
                     -(float)random.NextDouble() * ScatterLift),
                 StartTime = Now,
@@ -130,7 +135,24 @@ namespace DungeonMaster.Game.Unity.UI
 
         private void Place(Popup popup, float t)
         {
-            var anchor = Anchor?.Invoke() ?? new Vector2(layout.width / 2f, layout.height / 2f);
+            Vector2 anchor;
+            if (Anchor == null)
+            {
+                anchor = new Vector2(layout.width / 2f, layout.height / 2f);
+            }
+            else
+            {
+                // Пешка ещё не появилась на доске (или ушла за камеру) — число ждёт невидимым.
+                var point = Anchor(popup.HeroId);
+                if (!point.HasValue)
+                {
+                    popup.Label.style.opacity = 0f;
+                    return;
+                }
+
+                anchor = point.Value;
+            }
+
             if (float.IsNaN(anchor.x) || float.IsNaN(anchor.y))
             {
                 anchor = Vector2.zero;
@@ -147,6 +169,7 @@ namespace DungeonMaster.Game.Unity.UI
         private sealed class Popup
         {
             public Label Label;
+            public int? HeroId;
             public Vector2 Scatter;
             public float StartTime;
         }

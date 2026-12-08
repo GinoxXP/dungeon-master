@@ -126,6 +126,17 @@ namespace DungeonMaster.Game.Unity.Map
         /// <summary>Босс пал (конец игры): пешка игрока лежит на логове.</summary>
         public bool IsBossDead { get; private set; }
 
+        /// <summary>Герой получил урон: id героя и величина урона — над его пешкой вылетает число.</summary>
+        public event Action<int, int> HeroDamaged;
+
+        public void DamageHero(int heroId, int damage)
+        {
+            if (damage > 0)
+            {
+                HeroDamaged?.Invoke(heroId, damage);
+            }
+        }
+
         public void DamageBoss(int damage)
         {
             if (damage > 0)

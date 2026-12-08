@@ -590,6 +590,44 @@ namespace DungeonMaster.Game.Unity.Tests
         }
 
         [Test]
+        public void HeroHit_SpawnsHeroPopup()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+            var damaged = new System.Collections.Generic.List<(int hero, int damage)>();
+            screen.Map.HeroDamaged += (hero, damage) => damaged.Add((hero, damage));
+            BuildDungeonWithTraps();
+            screen.PressReady();
+            while (screen.IsReplaying)
+            {
+                var played = screen.StepReplay();
+                if (played is TrapTriggered trap && trap.Result.Damage > 0)
+                {
+                    Assert.That(damaged.Last(), Is.EqualTo((trap.Hero.Id, trap.Result.Damage)));
+                    var popup = root.Q("popup-layer").Query<Label>(className: DamagePopupLayer.HeroPopupClass).ToList().Last();
+                    Assert.That(popup.text, Is.EqualTo(trap.Result.Damage.ToString()));
+                    Assert.That(popup.ClassListContains(DamagePopupLayer.PopupClass), Is.True);
+                    return;
+                }
+            }
+
+            Assert.Inconclusive("Ловушки никого не ранили.");
+        }
+
+        [Test]
+        public void DamagePopup_WaitsHiddenUntilPawnAppears()
+        {
+            var layer = screen.Popups;
+            layer.Anchor = heroId => heroId.HasValue ? (UnityEngine.Vector2?)null : new UnityEngine.Vector2(10f, 20f);
+            var hero = layer.Spawn(3, 42);
+            var boss = layer.Spawn(5);
+            Assert.That(hero.style.opacity.value, Is.EqualTo(0f));
+            Assert.That(hero.ClassListContains(DamagePopupLayer.HeroPopupClass), Is.True);
+            Assert.That(boss.style.opacity.value, Is.EqualTo(1f));
+            Assert.That(boss.ClassListContains(DamagePopupLayer.HeroPopupClass), Is.False);
+        }
+
+        [Test]
         public void BossHit_NoPopupsWhenReplayIsInstant()
         {
             var damaged = 0;

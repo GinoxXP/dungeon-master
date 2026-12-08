@@ -124,6 +124,13 @@
     text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.8);
 }
 
+/* Урон по героям — светлые числа помельче, урон по боссу — крупные оранжевые. */
+.damage-popup--hero {
+    font-size: 24px;
+    color: rgb(255, 245, 225);
+    -unity-text-outline-color: rgb(40, 30, 25);
+}
+
 .status-label {
     position: absolute;
     bottom: 150px;

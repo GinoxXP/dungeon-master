@@ -90,6 +90,19 @@ namespace DungeonMaster.Game.Unity.Map
             }
         }
 
+        /// <summary>Точка над головой пешки героя (с учётом анимации шага); null — пешки нет на доске.</summary>
+        public Vector3? HeroHeadWorldPosition(int heroId)
+        {
+            if (!pawnVisuals.TryGetValue(heroId, out var pawn))
+            {
+                return null;
+            }
+
+            var height = TileHeight + pawn.Hop + (1f - pawn.Fall) * (PawnBaseHeight + PawnBodyHeight + PawnHeadRadius * 2.4f)
+                + pawn.Fall * PawnHeadRadius * 3f;
+            return pawn.Position + Vector3.up * height;
+        }
+
         /// <summary>Точка над головой пешки игрока (для всплывающих чисел урона); null — карты нет.</summary>
         public Vector3? BossHeadWorldPosition
         {
