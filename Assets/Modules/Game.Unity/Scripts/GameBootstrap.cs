@@ -77,15 +77,18 @@ namespace DungeonMaster.Game.Unity
                 Screen.MapInput.Dragged += OnMapDragged;
                 if (board != null)
                 {
-                    Screen.Popups.Anchor = BossAnchor;
+                    Screen.Popups.Anchor = PawnAnchor;
                 }
             }
         }
 
-        /// <summary>Голова пешки игрока на экране, в координатах панели UI Toolkit — откуда вылетают числа урона.</summary>
-        private Vector2? BossAnchor()
+        /// <summary>
+        /// Голова пешки на экране, в координатах панели UI Toolkit — откуда вылетают числа урона.
+        /// <paramref name="heroId"/> — пешка героя, null — пешка игрока (босса).
+        /// </summary>
+        private Vector2? PawnAnchor(int? heroId)
         {
-            var world = board.BossHeadWorldPosition;
+            var world = heroId.HasValue ? board.HeroHeadWorldPosition(heroId.Value) : board.BossHeadWorldPosition;
             var camera = boardCamera.Camera;
             if (!world.HasValue || camera == null || panel == null)
             {
