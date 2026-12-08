@@ -550,6 +550,130 @@ namespace DungeonMaster.Game.Unity.Tests
             Assert.That(model.Pawns, Is.Empty);
         }
 
+        [Test]
+        public void BossPawn_StandsOnLair()
+        {
+            Assert.That(screen.Map.BossCoord, Is.EqualTo(session.Map.LairCoord));
+            Assert.That(screen.Map.IsBossDead, Is.False);
+        }
+
+        [Test]
+        public void BossHit_RaisesBossDamagedAndSpawnsPopup()
+        {
+            // Без ловушек отряд почти всегда доходит до логова; ищем сид, где по боссу попали.
+            for (var seed = 1; seed <= 50; seed++)
+            {
+                screen.Dispose();
+                session = new GameSession(new SeededRandom(seed), CharacterClass.Fighter);
+                screen = new GameScreen(root, session, 10f);
+                var damaged = new System.Collections.Generic.List<int>();
+                screen.Map.BossDamaged += damaged.Add;
+                screen.PressReady();
+
+                while (screen.IsReplaying)
+                {
+                    var played = screen.StepReplay();
+                    if (played is AttackResolved attack && attack.Result.Target is Boss && attack.Result.Damage > 0)
+                    {
+                        Assert.That(damaged.Last(), Is.EqualTo(attack.Result.Damage));
+                        var popups = root.Q("popup-layer").Query<Label>(className: DamagePopupLayer.PopupClass).ToList();
+                        Assert.That(popups, Is.Not.Empty);
+                        Assert.That(popups.Last().text, Is.EqualTo(attack.Result.Damage.ToString()));
+                        screen.SkipReplay();
+                        Assert.That(screen.Popups.ActiveCount, Is.EqualTo(0));
+                        return;
+                    }
+                }
+            }
+
+            Assert.Inconclusive("Ни в одном сиде герои не ранили босса.");
+        }
+
+        [Test]
+        public void BossHit_NoPopupsWhenReplayIsInstant()
+        {
+            var damaged = 0;
+            screen.Map.BossDamaged += _ => damaged++;
+            screen.PressReady();
+            Assert.That(screen.Popups.ActiveCount, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void MapModel_BossDiesAndRevives()
+        {
+            var model = new MapViewModel { Map = session.Map };
+            var hits = 0;
+            model.BossDamaged += _ => hits++;
+            model.DamageBoss(0);
+            model.DamageBoss(5);
+            Assert.That(hits, Is.EqualTo(1));
+
+            model.KillBoss();
+            Assert.That(model.IsBossDead, Is.True);
+            model.ReviveBoss();
+            Assert.That(model.IsBossDead, Is.False);
+        }
+
+        [Test]
+        public void DamagePopup_PopsThenFades()
+        {
+            var start = DamagePopupLayer.Evaluate(0f);
+            var peak = DamagePopupLayer.Evaluate(0.15f);
+            var end = DamagePopupLayer.Evaluate(1f);
+            Assert.That(start.opacity, Is.EqualTo(1f));
+            Assert.That(peak.scale, Is.GreaterThan(1.4f));
+            Assert.That(end.scale, Is.EqualTo(1f));
+            Assert.That(end.rise, Is.GreaterThan(peak.rise));
+            Assert.That(end.opacity, Is.EqualTo(0f).Within(1e-4));
+        }
+
+        [Test]
+        public void HeroCards_ShowHpBar()
+        {
+            foreach (var hero in session.Party.Members)
+            {
+                var fill = root.Q("hero-" + hero.Id).Q(className: GameScreen.HeroHpFillClass);
+                Assert.That(fill, Is.Not.Null);
+                Assert.That(fill.style.width.value.value, Is.EqualTo(100f));
+                Assert.That(fill.style.width.value.unit, Is.EqualTo(LengthUnit.Percent));
+            }
+        }
+
+        [Test]
+        public void HeroCards_HpBarShrinksWithDamage()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+            BuildDungeonWithTraps();
+            screen.PressReady();
+            while (screen.IsReplaying)
+            {
+                var played = screen.StepReplay();
+                if (played is TrapTriggered trap && trap.Result.Damage > 0 && screen.IsReplaying)
+                {
+                    var hero = trap.Hero;
+                    var fill = root.Q("hero-" + hero.Id).Q(className: GameScreen.HeroHpFillClass);
+                    Assert.That(fill.style.width.value.value, Is.LessThan(100f));
+                    return;
+                }
+            }
+
+            Assert.Inconclusive("Ловушки никого не ранили.");
+        }
+
+        [Test]
+        public void SpeedButton_ShowsIconAndClearHint()
+        {
+            var button = root.Q<Button>("speed-button");
+            Assert.That(button.text, Is.Empty);
+            Assert.That(button.Q<FastForwardIconElement>(), Is.Not.Null);
+            Assert.That(button.tooltip, Does.Contain("Ускорить время"));
+            Assert.That(root.Q<Label>("camera-hint").text, Does.Contain("Пробел — ускорить время"));
+
+            UiTestUtils.Click(button);
+            Assert.That(button.Q<FastForwardIconElement>().IsActive, Is.True);
+        }
+
         private void BuildDungeonWithTraps()
         {
             foreach (var passage in session.Hand.Passages.ToList())

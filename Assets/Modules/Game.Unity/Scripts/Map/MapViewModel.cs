@@ -117,6 +117,41 @@ namespace DungeonMaster.Game.Unity.Map
             }
         }
 
+        /// <summary>Босс (пешка игрока) получил урон: величина урона. Доска вздрагивает, HUD показывает число.</summary>
+        public event Action<int> BossDamaged;
+
+        /// <summary>Гекс пешки игрока (босса): он всегда стоит на логове. null — карты нет.</summary>
+        public HexCoord? BossCoord => map?.LairCoord;
+
+        /// <summary>Босс пал (конец игры): пешка игрока лежит на логове.</summary>
+        public bool IsBossDead { get; private set; }
+
+        public void DamageBoss(int damage)
+        {
+            if (damage > 0)
+            {
+                BossDamaged?.Invoke(damage);
+            }
+        }
+
+        public void KillBoss()
+        {
+            if (!IsBossDead)
+            {
+                IsBossDead = true;
+                Notify();
+            }
+        }
+
+        public void ReviveBoss()
+        {
+            if (IsBossDead)
+            {
+                IsBossDead = false;
+                Notify();
+            }
+        }
+
         /// <summary>Края карточки прохода, которую игрок собирается положить (рисуется под курсором).</summary>
         public HexEdges? GhostExits
         {

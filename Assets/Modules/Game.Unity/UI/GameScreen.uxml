@@ -2,6 +2,7 @@
     <ui:Style src="GameScreen.uss" />
     <ui:VisualElement name="screen" class="screen">
         <ui:VisualElement name="map-container" class="map-container" />
+        <ui:VisualElement name="popup-layer" class="popup-layer" picking-mode="Ignore" />
         <ui:VisualElement name="top-bar" class="top-bar" picking-mode="Ignore">
             <ui:Label name="round-label" class="round-label" />
             <ui:VisualElement name="hero-cards" class="hero-cards" />
@@ -18,10 +19,10 @@
                 </ui:VisualElement>
                 <ui:Label name="rotate-hint" text="Q / E · колесо · ПКМ" class="rotate-hint" picking-mode="Ignore" />
                 <ui:VisualElement class="actions__main">
-                    <ui:Button name="speed-button" text="×5" tooltip="Ускорить ход ×5 (пробел)" class="speed-button" />
+                    <ui:Button name="speed-button" tooltip="Ускорить время (пробел)" class="speed-button" />
                     <ui:Button name="ready-button" text="Готов" class="ready-button" />
                 </ui:VisualElement>
-                <ui:Label name="camera-hint" text="Пробел ×5 · WASD / перетаскивание — камера" class="rotate-hint" picking-mode="Ignore" />
+                <ui:Label name="camera-hint" text="Пробел — ускорить время · WASD / перетаскивание — камера" class="rotate-hint" picking-mode="Ignore" />
             </ui:VisualElement>
         </ui:VisualElement>
         <ui:VisualElement name="hero-details" class="hero-details hidden">

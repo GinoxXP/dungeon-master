@@ -77,6 +77,53 @@
     font-size: 12px;
 }
 
+.hero-card__hp-bar {
+    height: 6px;
+    margin-top: 3px;
+    background-color: rgb(30, 22, 20);
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.hero-card__hp-fill {
+    height: 100%;
+    background-color: rgb(90, 200, 90);
+    border-radius: 3px;
+}
+
+.hero-card__hp-fill--mid {
+    background-color: rgb(230, 190, 60);
+}
+
+.hero-card__hp-fill--low {
+    background-color: rgb(220, 70, 55);
+}
+
+.popup-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.damage-popup-layer {
+    flex-grow: 1;
+}
+
+/* Число урона по боссу: позиция, масштаб и прозрачность задаются из DamagePopupLayer. */
+.damage-popup {
+    position: absolute;
+    translate: -50% -50%;
+    transform-origin: center;
+    font-size: 30px;
+    -unity-font-style: bold;
+    color: rgb(255, 170, 60);
+    -unity-text-outline-width: 1.5px;
+    -unity-text-outline-color: rgb(60, 15, 5);
+    text-shadow: 2px 2px 3px rgba(0, 0, 0, 0.8);
+}
+
 .status-label {
     position: absolute;
     bottom: 150px;
@@ -193,11 +240,20 @@
 .speed-button {
     width: 48px;
     height: 48px;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
     font-size: 16px;
     -unity-font-style: bold;
     background-color: rgb(52, 44, 40);
     color: rgb(230, 222, 205);
     border-color: rgb(110, 90, 65);
+}
+
+.fast-forward-icon {
+    width: 26px;
+    height: 16px;
+    flex-shrink: 0;
 }
 
 .speed-button--active {
