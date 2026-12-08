@@ -53,8 +53,15 @@
     border-radius: 6px;
 }
 
+/* Рамка и полоска окрашиваются из кода в цвет пешки героя (HeroColors), поэтому hover подсвечивает фон. */
 .hero-card:hover {
-    border-color: rgb(240, 200, 90);
+    background-color: rgba(95, 72, 62, 0.95);
+}
+
+.hero-card__marker {
+    height: 5px;
+    margin: -2px -4px 4px -4px;
+    border-radius: 2px;
 }
 
 .hero-card--dead {

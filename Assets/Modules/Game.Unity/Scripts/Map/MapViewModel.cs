@@ -14,7 +14,7 @@ namespace DungeonMaster.Game.Unity.Map
         private readonly HashSet<HexCoord> highlights = new HashSet<HexCoord>();
         private readonly HashSet<HexCoord> spawnCandidates = new HashSet<HexCoord>();
         private DungeonMap map;
-        private HexCoord? partyPosition;
+        private readonly List<HeroPawn> pawns = new List<HeroPawn>();
         private HexCoord? hover;
         private HexEdges? ghostExits;
         private HashSet<HexCoord> replayTraps;
@@ -43,18 +43,77 @@ namespace DungeonMaster.Game.Unity.Map
         /// <summary>Гексы, с которых отряд может начать вторжение (самые дальние от логова).</summary>
         public IReadOnlyCollection<HexCoord> SpawnCandidates => spawnCandidates;
 
+        /// <summary>Пешки героев (во время проигрывания хода); вне проигрывания — пусто.</summary>
+        public IReadOnlyList<HeroPawn> Pawns => pawns;
+
+        /// <summary>Гекс, на котором стоят живые герои; null — отряда на карте нет или все погибли.</summary>
         public HexCoord? PartyPosition
         {
-            get => partyPosition;
-            set
+            get
             {
-                if (partyPosition == value)
+                foreach (var pawn in pawns)
                 {
-                    return;
+                    if (!pawn.IsDead)
+                    {
+                        return pawn.Coord;
+                    }
                 }
 
-                partyPosition = value;
-                Notify();
+                return null;
+            }
+        }
+
+        /// <summary>Длительность анимации шага пешек, сек (0 — без анимации). Отрисовка берёт её в момент шага.</summary>
+        public float MoveDuration { get; set; }
+
+        /// <summary>Поставить пешки отряда на гекс входа; слот пешки — индекс героя в <paramref name="heroIds"/>.</summary>
+        public void SetPawns(IEnumerable<int> heroIds, HexCoord at)
+        {
+            pawns.Clear();
+            var slot = 0;
+            foreach (var id in heroIds)
+            {
+                pawns.Add(new HeroPawn(id, slot++, at));
+            }
+
+            Notify();
+        }
+
+        public void ClearPawns()
+        {
+            if (pawns.Count == 0)
+            {
+                return;
+            }
+
+            pawns.Clear();
+            Notify();
+        }
+
+        /// <summary>Живые герои переходят на гекс; пешки погибших остаются лежать на месте.</summary>
+        public void MovePawns(HexCoord to)
+        {
+            foreach (var pawn in pawns)
+            {
+                if (!pawn.IsDead)
+                {
+                    pawn.Coord = to;
+                }
+            }
+
+            Notify();
+        }
+
+        public void KillPawn(int heroId)
+        {
+            foreach (var pawn in pawns)
+            {
+                if (pawn.HeroId == heroId && !pawn.IsDead)
+                {
+                    pawn.IsDead = true;
+                    Notify();
+                    return;
+                }
             }
         }
 
