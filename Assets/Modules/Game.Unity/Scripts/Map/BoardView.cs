@@ -43,8 +43,15 @@ namespace DungeonMaster.Game.Unity.Map
         private const float PawnHeadRadius = 0.125f;
         private const float PawnHopHeight = 0.3f;
         private const float PawnFallDuration = 0.5f;
+        // Пешка игрока (босса) крупнее героев и стоит в центре логова на сокровище.
+        private const float BossScale = 1.4f;
+        private const float HoardHeight = 0.1f;
+        private const float HitDuration = 0.25f;
+        private static readonly Color BossColor = new Color(0.55f, 0.08f, 0.12f);
+        private static readonly Color CrownColor = new Color(0.98f, 0.8f, 0.25f);
 
         private readonly Dictionary<int, PawnVisual> pawnVisuals = new Dictionary<int, PawnVisual>();
+        private readonly BossVisual boss = new BossVisual();
 
         [SerializeField]
         [Tooltip("Непрозрачный материал (URP Lit): стол, плитки, фишки.")]
@@ -68,7 +75,36 @@ namespace DungeonMaster.Game.Unity.Map
 
         public Material OverlayMaterial => overlayMaterial;
 
-        public void Bind(MapViewModel model) => Model = model;
+        public void Bind(MapViewModel model)
+        {
+            if (Model != null)
+            {
+                Model.BossDamaged -= OnBossDamaged;
+            }
+
+            Model = model;
+            boss.Reset();
+            if (Model != null)
+            {
+                Model.BossDamaged += OnBossDamaged;
+            }
+        }
+
+        /// <summary>Точка над головой пешки игрока (для всплывающих чисел урона); null — карты нет.</summary>
+        public Vector3? BossHeadWorldPosition
+        {
+            get
+            {
+                var coord = Model?.BossCoord;
+                if (!coord.HasValue)
+                {
+                    return null;
+                }
+
+                var height = TileHeight + HoardHeight + (PawnBaseHeight + PawnBodyHeight + PawnHeadRadius * 2.4f) * BossScale;
+                return HexWorld.ToWorld(coord.Value) + Vector3.up * height;
+            }
+        }
 
         private void Awake()
         {
@@ -87,6 +123,7 @@ namespace DungeonMaster.Game.Unity.Map
             }
 
             pawnVisuals.Clear();
+            Bind(null);
             Destroy(prism);
             Destroy(flat);
         }
@@ -122,7 +159,8 @@ namespace DungeonMaster.Game.Unity.Map
 
                 if (cell.IsLair)
                 {
-                    DrawToken(center, 0.3f, 0.35f, LairCore);
+                    // Сокровищница — низкий золотой постамент, на котором стоит пешка игрока.
+                    DrawToken(center, 0.3f, HoardHeight, LairCore);
                 }
 
                 if (Model.ShowsTrap(cell))
@@ -161,6 +199,58 @@ namespace DungeonMaster.Game.Unity.Map
             {
                 DrawPawn(pawn);
             }
+
+            DrawBoss();
+        }
+
+        private void OnBossDamaged(int damage)
+        {
+            // Удар: пешка вздрагивает в случайную сторону и вспыхивает светлым.
+            boss.HitTween?.Kill();
+            var direction = Random.insideUnitCircle.normalized;
+            var push = new Vector3(direction.x, 0f, direction.y) * 0.08f;
+            boss.Shake = Vector3.zero;
+            boss.Flash = 1f;
+            boss.HitTween = DOTween.Sequence()
+                .Join(DOTween.Punch(() => boss.Shake, v => boss.Shake = v, push, HitDuration, 12, 0.6f))
+                .Join(DOTween.To(() => boss.Flash, f => boss.Flash = f, 0f, HitDuration).SetEase(Ease.OutQuad))
+                .SetUpdate(true);
+        }
+
+        private void DrawBoss()
+        {
+            var coord = Model.BossCoord;
+            if (!coord.HasValue)
+            {
+                return;
+            }
+
+            if (Model.IsBossDead && !boss.IsDead)
+            {
+                boss.IsDead = true;
+                boss.FallTween?.Kill();
+                boss.FallTween = DOTween.To(() => boss.Fall, f => boss.Fall = f, 1f, PawnFallDuration)
+                    .SetEase(Ease.OutBounce)
+                    .SetUpdate(true);
+            }
+            else if (!Model.IsBossDead && boss.IsDead)
+            {
+                boss.Reset();
+            }
+
+            var color = Color.Lerp(BossColor, Color.white, boss.Flash * 0.6f);
+            if (boss.IsDead)
+            {
+                color = Color.Lerp(color, Color.black, 0.45f);
+            }
+
+            var position = HexWorld.ToWorld(coord.Value) + Vector3.up * HoardHeight + boss.Shake;
+            var root = DrawPawnShape(position, 0f, boss.Fall, Vector3.right, color, BossScale);
+
+            // Корона: золотой обруч на голове.
+            var crownY = PawnBaseHeight + PawnBodyHeight + PawnHeadRadius * 1.5f;
+            DrawLit(cylinder, root * Matrix4x4.TRS(new Vector3(0f, crownY, 0f), Quaternion.identity,
+                new Vector3(PawnHeadRadius * 1.7f, 0.04f, PawnHeadRadius * 1.7f)), CrownColor);
         }
 
         /// <summary>
@@ -254,7 +344,6 @@ namespace DungeonMaster.Game.Unity.Map
             return new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * PawnRingRadius;
         }
 
-        /// <summary>Пешка: основание, тело и голова; падая, поворачивается вокруг основания.</summary>
         private void DrawPawn(PawnVisual pawn)
         {
             var color = HeroColors.ForSlot(pawn.Slot);
@@ -263,10 +352,19 @@ namespace DungeonMaster.Game.Unity.Map
                 color = Color.Lerp(color, Color.black, 0.45f);
             }
 
+            DrawPawnShape(pawn.Position, pawn.Hop, pawn.Fall, pawn.FallAxis, color, 1f);
+        }
+
+        /// <summary>
+        /// Пешка: основание, тело и голова; падая, поворачивается вокруг основания.
+        /// Возвращает матрицу основания пешки (в её масштабе) — для украшений вроде короны.
+        /// </summary>
+        private Matrix4x4 DrawPawnShape(Vector3 position, float hop, float fall, Vector3 fallAxis, Color color, float scale)
+        {
             // Лежащую пешку чуть приподнимаем, чтобы голова не проваливалась в плитку.
-            var pivot = pawn.Position + Vector3.up * (TileHeight + pawn.Hop + pawn.Fall * PawnHeadRadius);
-            var rotation = Quaternion.AngleAxis(pawn.Fall * 90f, pawn.FallAxis);
-            var root = Matrix4x4.TRS(pivot, rotation, Vector3.one);
+            var pivot = position + Vector3.up * (TileHeight + hop + fall * PawnHeadRadius * scale);
+            var rotation = Quaternion.AngleAxis(fall * 90f, fallAxis);
+            var root = Matrix4x4.TRS(pivot, rotation, Vector3.one * scale);
 
             DrawLit(cylinder, root * Matrix4x4.TRS(new Vector3(0f, PawnBaseHeight / 2f, 0f), Quaternion.identity,
                 new Vector3(PawnBaseRadius * 2f, PawnBaseHeight / 2f, PawnBaseRadius * 2f)), color);
@@ -274,6 +372,27 @@ namespace DungeonMaster.Game.Unity.Map
                 new Vector3(PawnBodyRadius * 2f, PawnBodyHeight / 2f, PawnBodyRadius * 2f)), color);
             DrawLit(sphere, root * Matrix4x4.TRS(new Vector3(0f, PawnBaseHeight + PawnBodyHeight + PawnHeadRadius * 0.7f, 0f),
                 Quaternion.identity, Vector3.one * (PawnHeadRadius * 2f)), color);
+            return root;
+        }
+
+        private sealed class BossVisual
+        {
+            public Vector3 Shake;
+            public float Flash;
+            public bool IsDead;
+            public float Fall;
+            public Tween HitTween;
+            public Tween FallTween;
+
+            public void Reset()
+            {
+                HitTween?.Kill();
+                FallTween?.Kill();
+                Shake = Vector3.zero;
+                Flash = 0f;
+                IsDead = false;
+                Fall = 0f;
+            }
         }
 
         private sealed class PawnVisual

@@ -26,6 +26,9 @@ namespace DungeonMaster.Game.Unity.UI
         public const string SelectedCardClass = "card--selected";
         public const string DeadHeroClass = "hero-card--dead";
         public const string SpeedActiveClass = "speed-button--active";
+        public const string HeroHpFillClass = "hero-card__hp-fill";
+        public const string HeroHpMidClass = "hero-card__hp-fill--mid";
+        public const string HeroHpLowClass = "hero-card__hp-fill--low";
         public const float FastForwardMultiplier = 5f;
 
         private readonly VisualElement root;
@@ -39,6 +42,7 @@ namespace DungeonMaster.Game.Unity.UI
         private readonly Button rotateLeftButton;
         private readonly Button rotateRightButton;
         private readonly Button speedButton;
+        private readonly FastForwardIconElement speedIcon;
         private readonly VisualElement heroDetails;
         private readonly Label heroDetailsTitle;
         private readonly VisualElement heroDetailsStats;
@@ -90,6 +94,16 @@ namespace DungeonMaster.Game.Unity.UI
             MapInput = new MapInputElement(Map);
             mapContainer.Add(MapInput);
 
+            var popupContainer = Require<VisualElement>("popup-layer");
+            popupContainer.Clear();
+            Popups = new DamagePopupLayer();
+            popupContainer.Add(Popups);
+
+            speedButton.text = string.Empty;
+            speedButton.Clear();
+            speedIcon = new FastForwardIconElement();
+            speedButton.Add(speedIcon);
+
             var hpContainer = Require<VisualElement>("hp-bar-container");
             hpContainer.Clear();
             HpBar = new HexHpBarElement();
@@ -98,6 +112,7 @@ namespace DungeonMaster.Game.Unity.UI
 
             Map.HexClicked += OnHexClicked;
             Map.RotateRequested += RotateSelected;
+            Map.BossDamaged += OnBossDamaged;
             root.focusable = true;
             root.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             readyButton.clicked += PressReady;
@@ -129,6 +144,9 @@ namespace DungeonMaster.Game.Unity.UI
 
         /// <summary>Прозрачный слой ввода над 3D-доской.</summary>
         public MapInputElement MapInput { get; }
+
+        /// <summary>Слой всплывающих чисел урона по боссу.</summary>
+        public DamagePopupLayer Popups { get; }
 
         /// <summary>Проигрывание хода ускорено в <see cref="FastForwardMultiplier"/> раз.</summary>
         public bool IsFastForward { get; private set; }
@@ -206,11 +224,12 @@ namespace DungeonMaster.Game.Unity.UI
             Refresh();
         }
 
-        /// <summary>Включить/выключить ускорение ×5; во время проигрывания действует сразу.</summary>
+        /// <summary>Включить/выключить ускорение времени (×<see cref="FastForwardMultiplier"/>); во время проигрывания действует сразу.</summary>
         public void ToggleFastForward()
         {
             IsFastForward = !IsFastForward;
             speedButton.EnableInClassList(SpeedActiveClass, IsFastForward);
+            speedIcon.IsActive = IsFastForward;
             if (scheduledStep != null)
             {
                 scheduledStep.Pause();
@@ -220,7 +239,7 @@ namespace DungeonMaster.Game.Unity.UI
         }
 
         /// <summary>
-        /// Горячие клавиши: Q — поворот против часовой стрелки, E — по часовой, пробел — ускорение ×5.
+        /// Горячие клавиши: Q — поворот против часовой стрелки, E — по часовой, пробел — ускорение времени.
         /// true — клавиша обработана.
         /// </summary>
         public bool HandleKey(KeyCode key)
@@ -319,6 +338,7 @@ namespace DungeonMaster.Game.Unity.UI
         {
             scheduledStep?.Pause();
             scheduledStep = null;
+            Popups.ClearPopups();
             while (pendingEvents != null)
             {
                 PlayNextEvent();
@@ -395,6 +415,8 @@ namespace DungeonMaster.Game.Unity.UI
             scheduledStep = null;
             Map.HexClicked -= OnHexClicked;
             Map.RotateRequested -= RotateSelected;
+            Map.BossDamaged -= OnBossDamaged;
+            Popups.ClearPopups();
             HpBar.UnregisterCallback<ClickEvent>(OnHpBarClicked);
             root.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             readyButton.clicked -= PressReady;
@@ -511,11 +533,26 @@ namespace DungeonMaster.Game.Unity.UI
                 card.Add(nameLabel);
                 card.Add(classLabel);
                 card.Add(hpLabel);
+                card.Add(CreateHpBar(hp, hero.MaxHp));
 
                 var target = hero;
                 card.RegisterCallback<ClickEvent>(_ => ShowHeroDetails(target));
                 heroRow.Add(card);
             }
+        }
+
+        private static VisualElement CreateHpBar(int hp, int maxHp)
+        {
+            var bar = new VisualElement();
+            bar.AddToClassList("hero-card__hp-bar");
+            var fill = new VisualElement();
+            fill.AddToClassList(HeroHpFillClass);
+            var share = maxHp > 0 ? Mathf.Clamp01((float)hp / maxHp) : 0f;
+            fill.style.width = Length.Percent(share * 100f);
+            fill.EnableInClassList(HeroHpMidClass, share <= 0.5f && share > 0.25f);
+            fill.EnableInClassList(HeroHpLowClass, share <= 0.25f);
+            bar.Add(fill);
+            return bar;
         }
 
         private void RefreshHighlights()
@@ -603,6 +640,10 @@ namespace DungeonMaster.Game.Unity.UI
                     {
                         Map.KillPawn(deadHero.Id);
                     }
+                    else if (died.Character is Boss)
+                    {
+                        Map.KillBoss();
+                    }
 
                     break;
                 case TrapTriggered trap:
@@ -619,6 +660,7 @@ namespace DungeonMaster.Game.Unity.UI
                     else
                     {
                         displayedBossHp = Math.Max(0, displayedBossHp - attack.Result.Damage);
+                        Map.DamageBoss(attack.Result.Damage);
                     }
 
                     break;
@@ -653,6 +695,10 @@ namespace DungeonMaster.Game.Unity.UI
             if (Session.Phase == GamePhase.GameOver)
             {
                 gameOverPanel.RemoveFromClassList(HiddenClass);
+            }
+            else
+            {
+                Map.ReviveBoss();
             }
 
             SyncDisplayedState();
@@ -702,6 +748,15 @@ namespace DungeonMaster.Game.Unity.UI
         }
 
         private void OnHpBarClicked(ClickEvent evt) => ShowBossDetails();
+
+        /// <summary>Числа урона вылетают только при пошаговом проигрывании: при «Пропустить» они бы слиплись.</summary>
+        private void OnBossDamaged(int damage)
+        {
+            if (scheduledStep != null)
+            {
+                Popups.Spawn(damage);
+            }
+        }
 
         private void OnKeyDown(KeyDownEvent evt)
         {

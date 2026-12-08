@@ -75,7 +75,31 @@ namespace DungeonMaster.Game.Unity
                 Screen.Session.StateChanged += FitCamera;
                 Screen.MapInput.Pick = PickHex;
                 Screen.MapInput.Dragged += OnMapDragged;
+                if (board != null)
+                {
+                    Screen.Popups.Anchor = BossAnchor;
+                }
             }
+        }
+
+        /// <summary>Голова пешки игрока на экране, в координатах панели UI Toolkit — откуда вылетают числа урона.</summary>
+        private Vector2? BossAnchor()
+        {
+            var world = board.BossHeadWorldPosition;
+            var camera = boardCamera.Camera;
+            if (!world.HasValue || camera == null || panel == null)
+            {
+                return null;
+            }
+
+            var screen = camera.WorldToScreenPoint(world.Value);
+            if (screen.z <= 0f)
+            {
+                return null;
+            }
+
+            // ScreenToPanel ждёт экранную точку с y вниз.
+            return RuntimePanelUtils.ScreenToPanel(panel, new Vector2(screen.x, UnityEngine.Screen.height - screen.y));
         }
 
         private void FitCamera() => boardCamera.FitTo(Screen.Session.Map, false);
@@ -110,6 +134,7 @@ namespace DungeonMaster.Game.Unity
             Screen.Session.StateChanged -= FitCamera;
             Screen.MapInput.Dragged -= OnMapDragged;
             Screen.MapInput.Pick = null;
+            Screen.Popups.Anchor = null;
             if (board != null)
             {
                 board.Bind(null);
