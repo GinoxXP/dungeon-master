@@ -1,0 +1,10 @@
+<!-- BoardView.BuiltinMesh uses GameObject.CreatePrimitive, which adds colliders.
+     Without these entries WebGL code stripping removes them ("class 'CapsuleCollider' doesn't exist"). -->
+<linker>
+  <assembly fullname="UnityEngine.PhysicsModule">
+    <type fullname="UnityEngine.BoxCollider" preserve="all" />
+    <type fullname="UnityEngine.SphereCollider" preserve="all" />
+    <type fullname="UnityEngine.CapsuleCollider" preserve="all" />
+    <type fullname="UnityEngine.MeshCollider" preserve="all" />
+  </assembly>
+</linker>

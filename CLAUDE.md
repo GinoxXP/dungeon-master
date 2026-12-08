@@ -19,6 +19,13 @@
 - Подробности и принятые решения по пробелам диздока: ./docs/ARCHITECTURE.md
 - Баланс и симулятор: ./docs/BALANCE.md. После изменений правил боя/ловушек/отряда перепроверяй баланс симулятором
 
+## WebGL / GitHub Pages
+
+- Играбельный билд: https://ginoxxp.github.io/dungeon-master/ (ветка `gh-pages`, только содержимое билда + `.nojekyll`)
+- Сборка: WebGL, сцена `Assets/Scenes/Game.unity`, вывод в `Builds/WebGL` (в .gitignore). Сжатие Gzip + Decompression Fallback (Pages не отдаёт `Content-Encoding`)
+- Деплой: `git worktree add <tmp> gh-pages`, заменить содержимое на `Builds/WebGL/*` + `.nojekyll`, commit, push
+- `Assets/Modules/Game.Unity/link.xml` сохраняет коллайдеры от стриппинга (`GameObject.CreatePrimitive` в `BoardView`)
+
 ## Тесты
 
 - Разделяй тесты интерфейса и логики. Запускай через UTF только тесты интерфейса, для логики используй NUnit.
