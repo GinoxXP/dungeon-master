@@ -136,6 +136,15 @@ namespace DungeonMaster.Game.Unity.UI
         /// <summary>Текущая пауза между шагами проигрывания с учётом ускорения, сек.</summary>
         public float CurrentStepDelay => IsFastForward ? stepDelaySeconds / FastForwardMultiplier : stepDelaySeconds;
 
+        /// <summary>Доля паузы между шагами, за которую пешки переходят на следующий гекс.</summary>
+        public const float PawnMoveShare = 0.8f;
+
+        /// <summary>
+        /// Длительность анимации шага пешек: часть паузы между шагами; 0 при мгновенном проигрывании
+        /// (нулевая пауза или «Пропустить» — тогда шаг не запланирован).
+        /// </summary>
+        private float PawnMoveDuration => scheduledStep == null ? 0f : CurrentStepDelay * PawnMoveShare;
+
         public HexHpBarElement HpBar { get; }
 
         public int? SelectedCardId { get; private set; }
@@ -316,6 +325,19 @@ namespace DungeonMaster.Game.Unity.UI
             }
         }
 
+        /// <summary>Проиграть одно событие журнала сразу (без ожидания паузы). null — проигрывание не идёт.</summary>
+        public IGameEvent StepReplay()
+        {
+            if (pendingEvents == null)
+            {
+                return null;
+            }
+
+            var next = pendingEvents.Peek();
+            PlayNextEvent();
+            return next;
+        }
+
         public void ShowHeroDetails(Hero hero) => ShowCharacterDetails(hero);
 
         /// <summary>Окно характеристик игрока (босса) — по клику на ХП-гекс.</summary>
@@ -356,7 +378,11 @@ namespace DungeonMaster.Game.Unity.UI
                 ? GameTexts.Round(displayedRound, displayedBossLevel)
                 : GameTexts.Round(Session.Round, Session.Boss.Level);
             HpBar.SetValue(DisplayedBossHp, IsReplaying ? displayedBossMaxHp : Session.Boss.MaxHp);
-            Map.PartyPosition = IsReplaying ? Map.PartyPosition : null;
+            if (!IsReplaying)
+            {
+                Map.ClearPawns();
+            }
+
             readyButton.SetEnabled(!IsReplaying && Session.Phase == GamePhase.Building);
             RefreshHand();
             RefreshHeroes();
@@ -455,10 +481,21 @@ namespace DungeonMaster.Game.Unity.UI
         {
             heroRow.Clear();
             var party = IsReplaying ? displayedParty : Session.Party;
-            foreach (var hero in party.Members)
+            for (var slot = 0; slot < party.Members.Count; slot++)
             {
+                var hero = party.Members[slot];
                 var card = new VisualElement { name = "hero-" + hero.Id };
                 card.AddToClassList("hero-card");
+                // Цвет карточки совпадает с цветом пешки героя на доске (слот = место в отряде).
+                var color = HeroColors.ForSlot(slot);
+                card.style.borderTopColor = color;
+                card.style.borderRightColor = color;
+                card.style.borderBottomColor = color;
+                card.style.borderLeftColor = color;
+                var marker = new VisualElement();
+                marker.AddToClassList("hero-card__marker");
+                marker.style.backgroundColor = color;
+                card.Add(marker);
                 var hp = HeroHp(hero);
                 if (hp <= 0)
                 {
@@ -555,10 +592,18 @@ namespace DungeonMaster.Game.Unity.UI
             switch (gameEvent)
             {
                 case PartySpawned spawned:
-                    Map.PartyPosition = spawned.At;
+                    Map.SetPawns(displayedParty.Members.Select(h => h.Id), spawned.At);
                     break;
                 case PartyMoved moved:
-                    Map.PartyPosition = moved.To;
+                    Map.MoveDuration = PawnMoveDuration;
+                    Map.MovePawns(moved.To);
+                    break;
+                case CharacterDied died:
+                    if (died.Character is Hero deadHero)
+                    {
+                        Map.KillPawn(deadHero.Id);
+                    }
+
                     break;
                 case TrapTriggered trap:
                     DamageHero(trap.Hero, trap.Result.Damage);
@@ -603,7 +648,7 @@ namespace DungeonMaster.Game.Unity.UI
         {
             pendingEvents = null;
             scheduledStep = null;
-            Map.PartyPosition = null;
+            Map.ClearPawns();
             Map.SetReplayTraps(null);
             if (Session.Phase == GamePhase.GameOver)
             {

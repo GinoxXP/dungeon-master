@@ -2,7 +2,11 @@ using System.Linq;
 using DungeonMaster.Core.Hex;
 using DungeonMaster.Core.Random;
 using DungeonMaster.Game.Characters;
+using DungeonMaster.Game.Dungeon;
+using DungeonMaster.Game.Events;
 using DungeonMaster.Game.Session;
+using DungeonMaster.Game.Unity.Map;
+using DungeonMaster.Game.Unity.Presentation;
 using DungeonMaster.Game.Unity.UI;
 using NUnit.Framework;
 using UnityEditor;
@@ -429,6 +433,147 @@ namespace DungeonMaster.Game.Unity.Tests
             if (session.Phase == GamePhase.Building)
             {
                 Assert.That(screen.Map.SpawnCandidates, Is.EquivalentTo(session.Map.GetFarthestCells()));
+            }
+        }
+
+        [Test]
+        public void HeroCards_ColoredLikePawns()
+        {
+            for (var slot = 0; slot < session.Party.Members.Count; slot++)
+            {
+                var card = root.Q("hero-" + session.Party.Members[slot].Id);
+                var expected = HeroColors.ForSlot(slot);
+                Assert.That(card.style.borderLeftColor.value, Is.EqualTo(expected));
+                Assert.That(card.Q(className: "hero-card__marker").style.backgroundColor.value, Is.EqualTo(expected));
+            }
+        }
+
+        [Test]
+        public void Pawns_OnePerHeroAtSpawn_ThenMoveTogether()
+        {
+            screen.Dispose();
+            screen = new GameScreen(root, session, 10f);
+            var heroIds = session.Party.Members.Select(h => h.Id).ToList();
+            screen.PressReady();
+            Assert.That(screen.Map.Pawns, Is.Empty);
+
+            IGameEvent played;
+            do
+            {
+                played = screen.StepReplay();
+            }
+            while (!(played is PartySpawned));
+
+            var spawned = (PartySpawned)played;
+            Assert.That(screen.Map.Pawns.Select(p => p.HeroId), Is.EqualTo(heroIds));
+            Assert.That(screen.Map.Pawns.Select(p => p.Slot), Is.EqualTo(Enumerable.Range(0, heroIds.Count)));
+            Assert.That(screen.Map.Pawns.All(p => p.Coord == spawned.At && !p.IsDead), Is.True);
+
+            while (screen.IsReplaying && !(played is PartyMoved))
+            {
+                played = screen.StepReplay();
+            }
+
+            if (played is PartyMoved moved)
+            {
+                Assert.That(screen.Map.Pawns.Where(p => !p.IsDead).All(p => p.Coord == moved.To), Is.True);
+                Assert.That(screen.Map.PartyPosition, Is.EqualTo(moved.To));
+            }
+
+            screen.SkipReplay();
+            Assert.That(screen.Map.Pawns, Is.Empty);
+        }
+
+        [Test]
+        public void Pawns_DeadHeroStaysWhereHeDied()
+        {
+            // Отряд из 4 героев и ловушки на всех проходах; ищем сид, где кто-то погибает (в пути или в бою).
+            var settings = new DungeonMaster.Game.Rules.BalanceSettings
+            {
+                PartySizeGrowsWithRound = false,
+                PartySizeWeights = new[] { 0, 0, 0, 1 },
+            };
+            for (var seed = 1; seed <= 50; seed++)
+            {
+                screen.Dispose();
+                session = new GameSession(new SeededRandom(seed), CharacterClass.Fighter, settings);
+                screen = new GameScreen(root, session, 10f);
+                BuildDungeonWithTraps();
+                screen.PressReady();
+
+                HeroPawn dead = null;
+                HexCoord deathCoord = default;
+                while (screen.IsReplaying)
+                {
+                    var played = screen.StepReplay();
+                    if (played is CharacterDied died && died.Character is Hero hero && screen.Map.Pawns.Count > 0)
+                    {
+                        dead = screen.Map.Pawns.Single(p => p.HeroId == hero.Id);
+                        Assert.That(dead.IsDead, Is.True);
+                        deathCoord = dead.Coord;
+                    }
+                    else if (played is PartyMoved && dead != null)
+                    {
+                        Assert.That(dead.Coord, Is.EqualTo(deathCoord), "пешка погибшего осталась на гексе гибели");
+                    }
+                }
+
+                if (dead != null)
+                {
+                    return;
+                }
+            }
+
+            Assert.Inconclusive("Ни в одном сиде герой не погиб.");
+        }
+
+        [Test]
+        public void MapModel_DeadPawnStays_AlivePawnsMove()
+        {
+            var model = new MapViewModel();
+            var start = new HexCoord(2, 0);
+            var next = new HexCoord(1, 0);
+            model.SetPawns(new[] { 10, 11, 12 }, start);
+
+            model.KillPawn(11);
+            model.MovePawns(next);
+
+            Assert.That(model.Pawns.Select(p => p.Coord), Is.EqualTo(new[] { next, start, next }));
+            Assert.That(model.Pawns.Select(p => p.IsDead), Is.EqualTo(new[] { false, true, false }));
+            Assert.That(model.PartyPosition, Is.EqualTo(next));
+
+            model.KillPawn(10);
+            model.KillPawn(12);
+            Assert.That(model.PartyPosition, Is.Null);
+
+            model.ClearPawns();
+            Assert.That(model.Pawns, Is.Empty);
+        }
+
+        private void BuildDungeonWithTraps()
+        {
+            foreach (var passage in session.Hand.Passages.ToList())
+            {
+                var positions = session.Map.GetValidPassagePositions(passage.Exits);
+                if (positions.Count == 0)
+                {
+                    continue;
+                }
+
+                screen.SelectCard(passage.Id);
+                screen.ClickHex(positions.First());
+            }
+
+            foreach (var trap in session.Hand.Traps.ToList())
+            {
+                var cell = session.Map.Cells.FirstOrDefault(c => session.Map.CanPlaceTrap(c.Coord) == PlacementError.None);
+                if (cell == null)
+                {
+                    break;
+                }
+
+                screen.SelectCard(trap.Id);
+                screen.ClickHex(cell.Coord);
             }
         }
 

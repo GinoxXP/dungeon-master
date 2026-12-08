@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
+using DG.Tweening;
 using DungeonMaster.Core.Hex;
+using DungeonMaster.Game.Unity.Presentation;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -32,7 +34,17 @@ namespace DungeonMaster.Game.Unity.Map
         private static readonly Color HoverColor = new Color(0.3f, 0.85f, 0.4f, 0.4f);
         private static readonly Color GhostColor = new Color(0.78f, 0.66f, 0.46f, 0.6f);
         private static readonly Color SpawnColor = new Color(1f, 0.5f, 0.08f, 0.3f);
-        private static readonly Color PartyColor = new Color(0.98f, 0.9f, 0.3f);
+        // Пешки стоят по кругу вне фишки ловушки (радиус 0,24) в центре гекса.
+        private const float PawnRingRadius = 0.45f;
+        private const float PawnBaseRadius = 0.16f;
+        private const float PawnBaseHeight = 0.07f;
+        private const float PawnBodyRadius = 0.085f;
+        private const float PawnBodyHeight = 0.42f;
+        private const float PawnHeadRadius = 0.125f;
+        private const float PawnHopHeight = 0.3f;
+        private const float PawnFallDuration = 0.5f;
+
+        private readonly Dictionary<int, PawnVisual> pawnVisuals = new Dictionary<int, PawnVisual>();
 
         [SerializeField]
         [Tooltip("Непрозрачный материал (URP Lit): стол, плитки, фишки.")]
@@ -48,6 +60,7 @@ namespace DungeonMaster.Game.Unity.Map
         private Mesh flat;
         private Mesh cube;
         private Mesh cylinder;
+        private Mesh sphere;
 
         public MapViewModel Model { get; private set; }
 
@@ -63,10 +76,17 @@ namespace DungeonMaster.Game.Unity.Map
             flat = HexMeshes.CreateFlat();
             cube = BuiltinMesh(PrimitiveType.Cube);
             cylinder = BuiltinMesh(PrimitiveType.Cylinder);
+            sphere = BuiltinMesh(PrimitiveType.Sphere);
         }
 
         private void OnDestroy()
         {
+            foreach (var pawn in pawnVisuals.Values)
+            {
+                pawn.Kill();
+            }
+
+            pawnVisuals.Clear();
             Destroy(prism);
             Destroy(flat);
         }
@@ -136,10 +156,142 @@ namespace DungeonMaster.Game.Unity.Map
                 }
             }
 
-            if (Model.PartyPosition.HasValue)
+            SyncPawns();
+            foreach (var pawn in pawnVisuals.Values)
             {
-                var center = HexWorld.ToWorld(Model.PartyPosition.Value);
-                DrawToken(center, 0.34f, 0.7f, PartyColor);
+                DrawPawn(pawn);
+            }
+        }
+
+        /// <summary>
+        /// Сверяет анимируемые пешки с моделью: новые ставит на место, сменившие гекс плавно переводит,
+        /// погибших роняет. Модель меняется дискретно (по событиям журнала), анимация живёт только здесь.
+        /// </summary>
+        private void SyncPawns()
+        {
+            var pawns = Model.Pawns;
+            foreach (var id in pawnVisuals.Keys.ToList())
+            {
+                if (!pawns.Any(p => p.HeroId == id))
+                {
+                    pawnVisuals[id].Kill();
+                    pawnVisuals.Remove(id);
+                }
+            }
+
+            foreach (var pawn in pawns)
+            {
+                var offset = SlotOffset(pawn.Slot, pawns.Count);
+                if (!pawnVisuals.TryGetValue(pawn.HeroId, out var visual))
+                {
+                    visual = new PawnVisual
+                    {
+                        Slot = pawn.Slot,
+                        Coord = pawn.Coord,
+                        Position = HexWorld.ToWorld(pawn.Coord) + offset,
+                    };
+                    pawnVisuals[pawn.HeroId] = visual;
+                }
+
+                if (visual.Coord != pawn.Coord)
+                {
+                    visual.Coord = pawn.Coord;
+                    MovePawn(visual, HexWorld.ToWorld(pawn.Coord) + offset, Model.MoveDuration);
+                }
+
+                if (pawn.IsDead && !visual.IsDead)
+                {
+                    visual.IsDead = true;
+                    DropPawn(visual, offset, Model.MoveDuration > 0f ? PawnFallDuration : 0f);
+                }
+            }
+        }
+
+        private static void MovePawn(PawnVisual visual, Vector3 target, float duration)
+        {
+            visual.Move?.Kill();
+            visual.Hop = 0f;
+            if (duration <= 0f)
+            {
+                visual.Position = target;
+                return;
+            }
+
+            // Пешку переставляют рукой: плавно по прямой с небольшим подскоком посередине пути.
+            var from = visual.Position;
+            visual.Move = DOTween.To(() => 0f, t =>
+                {
+                    visual.Position = Vector3.LerpUnclamped(from, target, t);
+                    visual.Hop = Mathf.Sin(Mathf.Clamp01(t) * Mathf.PI) * PawnHopHeight;
+                }, 1f, duration)
+                .SetEase(Ease.InOutSine)
+                .SetUpdate(true);
+        }
+
+        private static void DropPawn(PawnVisual visual, Vector3 offset, float duration)
+        {
+            // Пешка стоит у края гекса, поэтому падает вбок (по касательной к кругу пешек) — чтобы лежать на своём гексе.
+            visual.FallAxis = offset.sqrMagnitude > 0.0001f ? offset.normalized : Vector3.forward;
+            visual.FallTween?.Kill();
+            if (duration <= 0f)
+            {
+                visual.Fall = 1f;
+                return;
+            }
+
+            visual.FallTween = DOTween.To(() => visual.Fall, f => visual.Fall = f, 1f, duration)
+                .SetEase(Ease.OutBounce)
+                .SetUpdate(true);
+        }
+
+        /// <summary>
+        /// Смещение пешки от центра гекса: пешки отряда стоят по кругу, не друг в друге и не на фишке ловушки
+        /// (поэтому даже одиночная пешка сдвинута от центра).
+        /// </summary>
+        private static Vector3 SlotOffset(int slot, int count)
+        {
+            var angle = Mathf.PI / 4f + slot * 2f * Mathf.PI / Mathf.Max(1, count);
+            return new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * PawnRingRadius;
+        }
+
+        /// <summary>Пешка: основание, тело и голова; падая, поворачивается вокруг основания.</summary>
+        private void DrawPawn(PawnVisual pawn)
+        {
+            var color = HeroColors.ForSlot(pawn.Slot);
+            if (pawn.IsDead)
+            {
+                color = Color.Lerp(color, Color.black, 0.45f);
+            }
+
+            // Лежащую пешку чуть приподнимаем, чтобы голова не проваливалась в плитку.
+            var pivot = pawn.Position + Vector3.up * (TileHeight + pawn.Hop + pawn.Fall * PawnHeadRadius);
+            var rotation = Quaternion.AngleAxis(pawn.Fall * 90f, pawn.FallAxis);
+            var root = Matrix4x4.TRS(pivot, rotation, Vector3.one);
+
+            DrawLit(cylinder, root * Matrix4x4.TRS(new Vector3(0f, PawnBaseHeight / 2f, 0f), Quaternion.identity,
+                new Vector3(PawnBaseRadius * 2f, PawnBaseHeight / 2f, PawnBaseRadius * 2f)), color);
+            DrawLit(cylinder, root * Matrix4x4.TRS(new Vector3(0f, PawnBaseHeight + PawnBodyHeight / 2f, 0f), Quaternion.identity,
+                new Vector3(PawnBodyRadius * 2f, PawnBodyHeight / 2f, PawnBodyRadius * 2f)), color);
+            DrawLit(sphere, root * Matrix4x4.TRS(new Vector3(0f, PawnBaseHeight + PawnBodyHeight + PawnHeadRadius * 0.7f, 0f),
+                Quaternion.identity, Vector3.one * (PawnHeadRadius * 2f)), color);
+        }
+
+        private sealed class PawnVisual
+        {
+            public int Slot;
+            public HexCoord Coord;
+            public Vector3 Position;
+            public float Hop;
+            public bool IsDead;
+            public float Fall;
+            public Vector3 FallAxis = Vector3.right;
+            public Tween Move;
+            public Tween FallTween;
+
+            public void Kill()
+            {
+                Move?.Kill();
+                FallTween?.Kill();
             }
         }
 
